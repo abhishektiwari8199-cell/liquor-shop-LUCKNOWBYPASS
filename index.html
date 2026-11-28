@@ -4002,52 +4002,45 @@
     }
     function fl2CloseSaveToast(){const el=$("supabaseSaveToast");if(el)el.style.display="none";}
     async function fl2SaveAllRates(button){
-     const btn=button||$("fl2SaveAllRatesBtn");if(!db||!user){setMsg("fl2RateMsg","Admin login required.");return;}
-     const rows=[...document.querySelectorAll("#fl2RateRows tr[data-rate-product-id]")],payload=[],productChanges=[];
-     for(const row of rows){const id=row.dataset.rateProductId,p=products.find(x=>String(x.id)===String(id));if(!p)continue;
-      const brandName=String($("fl2brand_"+id)?.value||"").trim(),size=String($("fl2size_"+id)?.value||"").trim(),category=String($("fl2category_"+id)?.value||p.category).toLowerCase();
-      if(!size||!["liquor","beer"].includes(category)){setMsg("fl2RateMsg",`${p.brand_name}: Category aur size valid select karein.`);return;}
-      if(!brandName){setMsg("fl2RateMsg",`${p.brand_name}: Brand name blank nahi ho sakta.`);return;}
-      const qty=Number($("fl2qty_"+id).value),petty=Number($("fl2petty_"+id).value),mrp=Number($("fl2mrp_"+id).value),mrpPetty=Number($("fl2mrppetty_"+id).value);
-      if(!Number.isFinite(qty)||qty<=0||!Number.isFinite(petty)||petty<=0||!Number.isFinite(mrp)||mrp<=0){setMsg("fl2RateMsg",`${brandName}: Bottle Qty, Petty Wholesale aur MRP valid hone chahiye.`);return;}
-      const cost=petty/qty,tcs=petty*.02,finalPetty=petty+tcs,finalCost=finalPetty/qty;if(finalCost>mrp){setMsg("fl2RateMsg",`${brandName}: TCS jodne ke baad per-bottle wholesale MRP se zyada hai.`);return;}
-      if(brandName!==String(p.brand_name||"")||size!==String(p.size||"")||category!==String(p.category||"").toLowerCase())productChanges.push({id,brandName,size,category,oldName:p.brand_name});
-      payload.push({user_id:user.id,product_id:id,petty_bottle_qty:qty,petty_total:petty,cost_per_bottle:Number(cost.toFixed(4)),tcs_percent:2,tcs_amount:Number(tcs.toFixed(2)),wholesale_with_tcs:Number(finalCost.toFixed(4)),wholesale_petty_with_tcs:Number(finalPetty.toFixed(2)),mrp_petty:mrpPetty,mrp:Number(mrp.toFixed(2))});
+     const btn=button||$("fl2SaveAllRatesBtn");
+     if(!db||!user){setMsg("fl2RateMsg","Admin login required.");return;}
+     const rows=[...document.querySelectorAll("#fl2RateRows tr[data-rate-product-id]")],payload=[];
+     for(const row of rows){
+      const id=row.dataset.rateProductId,p=products.find(x=>String(x.id)===String(id));if(!p)continue;
+      const qty=Number($("fl2qty_"+id)?.value),petty=Number($("fl2petty_"+id)?.value),mrp=Number($("fl2mrp_"+id)?.value),mrpPetty=Number($("fl2mrppetty_"+id)?.value);
+      if(!Number.isFinite(qty)||qty<=0||!Number.isFinite(petty)||petty<=0||!Number.isFinite(mrp)||mrp<=0){setMsg("fl2RateMsg",`${p.brand_name} · ${p.size}: Bottle Qty, Petty Wholesale aur MRP valid hone chahiye.`);return;}
+      const tcs=petty*.02,finalPetty=petty+tcs,finalCost=finalPetty/qty;
+      if(finalCost>mrp){setMsg("fl2RateMsg",`${p.brand_name} · ${p.size}: TCS ke baad wholesale per bottle MRP se zyada hai.`);return;}
+      payload.push({user_id:user.id,product_id:id,petty_bottle_qty:qty,petty_total:petty,cost_per_bottle:Number((petty/qty).toFixed(4)),tcs_percent:2,tcs_amount:Number(tcs.toFixed(2)),wholesale_with_tcs:Number(finalCost.toFixed(4)),wholesale_petty_with_tcs:Number(finalPetty.toFixed(2)),mrp_petty:Number.isFinite(mrpPetty)?mrpPetty:mrp*qty,mrp:Number(mrp.toFixed(2))});
      }
-     if(!payload.length){setMsg("fl2RateMsg","Koi brand row nahi mili.");return;}if(btn){btn.disabled=true;btn.textContent="Saving…";}
+     if(!payload.length){setMsg("fl2RateMsg","Koi visible rate row nahi mili.");return;}
+     if(btn){btn.disabled=true;btn.textContent="Saving…";}
      try{
-      // Persist edited display names on the inventory product itself, so every workspace
-      // (Inventory, POS, reports and future Excise matching) reads the same canonical name.
-      const updatedProducts=[];
-      for(const change of productChanges){
-       const {data,error}=await db.from("inventory_products").update({brand_name:change.brandName,size:change.size,category:change.category}).eq("id",change.id).eq("user_id",user.id).select("id,brand_name,size,category").single();
-       if(error)throw error;if(!data)throw new Error(`Product update verify nahi hua: ${change.oldName}`);
-       const product=products.find(x=>String(x.id)===String(change.id));if(product)Object.assign(product,{brand_name:data.brand_name,size:data.size,category:data.category});updatedProducts.push(change);
-      }
-      const {data,error}=await db.from("wholesale_rate_master").upsert(payload,{onConflict:"user_id,product_id"}).select();if(error)throw error;if(!data||data.length!==payload.length)throw new Error("Rate saved row count mismatch.");
-      data.forEach(r=>{wholesaleRateMaster[String(r.product_id)]=r;const p=products.find(x=>String(x.id)===String(r.product_id));if(p){p.wholesale_price=Number(r.wholesale_with_tcs>0?r.wholesale_with_tcs:(Number(r.petty_total)*1.02/Number(r.petty_bottle_qty||1)));p.mrp=Number(r.mrp);}});
-      setMsg("fl2RateMsg",`${updatedProducts.length} product details aur ${data.length} rate rows Supabase mein save + verify ho gaye. Inventory mein bhi naye naam dikhne chahiye.`);fl2ShowSaveToast("Brand names & rates saved");fl2DrawWholesale();drawProducts();
-     }catch(e){setMsg("fl2RateMsg","Save failed: "+(e.message||String(e))+". Agar kuch brand names update ho chuke hon to Refresh karke status verify karein.");}
+      const {data,error}=await db.from("wholesale_rate_master").upsert(payload,{onConflict:"user_id,product_id"}).select();
+      if(error)throw error;
+      if(!data||data.length!==payload.length)throw new Error(`Save verify mismatch: ${data?.length||0}/${payload.length} rows confirmed.`);
+      data.forEach(r=>{wholesaleRateMaster[String(r.product_id)]=r;const p=products.find(x=>String(x.id)===String(r.product_id));if(p){p.wholesale_price=Number(r.wholesale_with_tcs);p.mrp=Number(r.mrp);}inventoryRateByProduct[String(r.product_id)]={wholesale_price:Number(r.wholesale_with_tcs),mrp:Number(r.mrp)};});
+      setMsg("fl2RateMsg",`${data.length} wholesale rate rows Supabase mein save aur verify ho gayi hain. Rates product IDs se linked hain; brand names aur inventory mapping nahi badli.`);
+      fl2ShowSaveToast("Wholesale rates saved");
+      fl2DrawWholesale();drawProducts();
+     }catch(e){setMsg("fl2RateMsg","Rate save failed: "+(e.message||String(e))+". Purane saved rates safe hain.");}
      finally{if(btn){btn.disabled=false;btn.textContent="Save to Supabase";}}
     }
     async function fl2SaveRate(id,button){
      const p=products.find(x=>String(x.id)===String(id));if(!p||!db||!user){setMsg("fl2RateMsg","Product/admin session nahi mila.");return;}
-     const brandName=String($("fl2brand_"+id)?.value||"").trim(),size=String($("fl2size_"+id)?.value||"").trim(),category=String($("fl2category_"+id)?.value||p.category).toLowerCase();
-     const qty=Number($("fl2qty_"+id).value),petty=Number($("fl2petty_"+id).value),mrp=Number($("fl2mrp_"+id).value),mrpPetty=Number($("fl2mrppetty_"+id).value);
-     if(!brandName||!size||!["liquor","beer"].includes(category)){setMsg("fl2RateMsg","Brand name, category aur size valid hone chahiye.");return;}
-     if(!Number.isFinite(qty)||qty<=0||!Number.isFinite(petty)||petty<=0||!Number.isFinite(mrpPetty)||mrpPetty<=0){setMsg("fl2RateMsg","Bottle Qty, Petty Wholesale aur MRP Petty zero se zyada bharein.");return;}
-     const cost=petty/qty,tcs=petty*.02,finalPetty=petty+tcs,finalCost=finalPetty/qty;if(finalCost>mrp){setMsg("fl2RateMsg","TCS jodne ke baad per-bottle wholesale MRP se zyada nahi ho sakta.");return;}
+     const qty=Number($("fl2qty_"+id)?.value),petty=Number($("fl2petty_"+id)?.value),mrp=Number($("fl2mrp_"+id)?.value),mrpPetty=Number($("fl2mrppetty_"+id)?.value);
+     if(!Number.isFinite(qty)||qty<=0||!Number.isFinite(petty)||petty<=0||!Number.isFinite(mrp)||mrp<=0){setMsg("fl2RateMsg",`${p.brand_name} · ${p.size}: Bottle Qty, Petty Wholesale aur MRP valid hone chahiye.`);return;}
+     const tcs=petty*.02,finalPetty=petty+tcs,finalCost=finalPetty/qty;
+     if(finalCost>mrp){setMsg("fl2RateMsg","TCS ke baad wholesale per bottle MRP se zyada nahi ho sakta.");return;}
      if(button){button.disabled=true;button.textContent="Saving…";}
      try{
-      if(brandName!==String(p.brand_name||"")||size!==String(p.size||"")||category!==String(p.category||"").toLowerCase()){const {data:updated,error:updateError}=await db.from("inventory_products").update({brand_name:brandName,size,category}).eq("id",id).eq("user_id",user.id).select("id,brand_name,size,category").single();if(updateError)throw updateError;if(!updated)throw new Error("Inventory product update verify nahi hua.");Object.assign(p,{brand_name:updated.brand_name,size:updated.size,category:updated.category});}
-      const payload={user_id:user.id,product_id:id,petty_bottle_qty:qty,petty_total:petty,cost_per_bottle:Number(cost.toFixed(4)),tcs_percent:2,tcs_amount:Number(tcs.toFixed(2)),wholesale_with_tcs:Number(finalCost.toFixed(4)),wholesale_petty_with_tcs:Number(finalPetty.toFixed(2)),mrp_petty:mrpPetty,mrp:Number(mrp.toFixed(2))};
-      const {data,error}=await db.from("wholesale_rate_master").upsert(payload,{onConflict:"user_id,product_id"}).select().single();if(error)throw error;
-      wholesaleRateMaster[String(id)]=data;p.wholesale_price=Number(data.wholesale_with_tcs??(Number(data.petty_total)*1.02/Number(data.petty_bottle_qty||1)));p.mrp=Number(data.mrp);inventoryRateByProduct[String(id)]={wholesale_price:p.wholesale_price,mrp:Number(data.mrp)};
-      setMsg("fl2RateMsg",`${p.brand_name}: Supabase save confirmed.`);fl2ShowSaveToast("Successfully Saved");fl2DrawWholesale();drawProducts();
-     }catch(e){setMsg("fl2RateMsg","Save failed: "+(e.message||String(e)));}
+      const payload={user_id:user.id,product_id:id,petty_bottle_qty:qty,petty_total:petty,cost_per_bottle:Number((petty/qty).toFixed(4)),tcs_percent:2,tcs_amount:Number(tcs.toFixed(2)),wholesale_with_tcs:Number(finalCost.toFixed(4)),wholesale_petty_with_tcs:Number(finalPetty.toFixed(2)),mrp_petty:Number.isFinite(mrpPetty)?mrpPetty:mrp*qty,mrp:Number(mrp.toFixed(2))};
+      const {data,error}=await db.from("wholesale_rate_master").upsert(payload,{onConflict:"user_id,product_id"}).select().single();if(error)throw error;if(!data)throw new Error("Supabase save confirmation missing.");
+      wholesaleRateMaster[String(id)]=data;p.wholesale_price=Number(data.wholesale_with_tcs);p.mrp=Number(data.mrp);inventoryRateByProduct[String(id)]={wholesale_price:p.wholesale_price,mrp:p.mrp};
+      setMsg("fl2RateMsg",`${p.brand_name} · ${p.size}: new rate Supabase mein save aur verify ho gaya.`);fl2ShowSaveToast("Rate Saved");fl2DrawWholesale();drawProducts();
+     }catch(e){setMsg("fl2RateMsg","Rate save failed: "+(e.message||String(e))+". Purana saved rate safe hai.");}
      finally{if(button){button.disabled=false;button.textContent="Save rate";}}
     }
-
 
     // Remove an unused product from Inventory only when it has no stock or historical references.
     async function fl2DeleteInventoryProduct(id,button){
