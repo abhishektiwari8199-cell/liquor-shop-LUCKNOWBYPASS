@@ -719,7 +719,7 @@
        <label class="span2">Search brand<input id="search" oninput="drawProducts()" placeholder="Search brand name…"></label>
        <div style="display:flex;align-items:end"><button class="btn" type="button" onclick="applyInventoryFilters()">Apply filters</button></div>
       </div></div>
-      <div class="toolbar" style="margin:12px 0"><span class="muted" id="stockSummary">Select a date to view stock.</span><button class="btn secondary" type="button" onclick="downloadActiveInventoryReport()">↓ Download Active Stock PDF</button><button class="btn" type="button" onclick="saveFinalInventory(this)">Final Save — Save All Inventory</button></div>
+      <div class="toolbar" style="margin:12px 0"><span class="muted" id="stockSummary">Select a date to view stock.</span><button class="btn secondary" type="button" onclick="toggleInventoryOpeningEdit()" id="editOpeningBtn">✎ Edit Opening Stock</button><button class="btn secondary" type="button" onclick="downloadActiveInventoryReport()">↓ Download Active Stock PDF</button><button class="btn" type="button" onclick="saveFinalInventory(this)">Final Save — Save All Inventory</button></div>
       <div class="status">Important: Inventory ke Sale column ko ek baar Final Save karein. Ye entry Sales History, Overview aur Daybook mein automatically dikhegi.</div>
       <div class="status" id="inventoryDateStatus">02 Nov 2026 ka original opening stock base hai. Har agle din ka Opening Qty pichhle din ke closing balance se automatically carry forward hota hai; selected date ki purchase aur sale alag dikhte hain.</div>
       <div id="liquorInventoryWrap" class="table-wrap"><table class="inventory-register liquor-register"><colgroup><col style="width:230px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"></colgroup><thead>
@@ -1183,6 +1183,7 @@
     let inventoryPurchased={},inventoryInvoicePurchased={},inventorySold={},inventoryMovementError="";
     let inventoryManualCurrent={},inventoryManualTotals={},inventoryOpeningForDate={};
     let inventoryDateHasBeenSaved=false;
+    let inventoryOpeningEditMode=false;
     const $=id=>document.getElementById(id),num=v=>Number(v)||0;
     const money=v=>"₹"+num(v).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
     const today=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
@@ -1457,7 +1458,7 @@
       const nextPurchased={}, nextInvoicePurchased={}, nextSold={}, nextManualCurrent={}, nextManualTotals={}, nextOpening={};
 
       try{
-        const [purchaseHeaders,saleHeaders,manualRows]=await Promise.all([
+        const [purchaseHeaders,saleHeaders,manualRows,openingOverrides]=await Promise.all([
           fetchAllInventoryRows(() => db.from("purchase_invoices")
             .select("id,invoice_date")
             .gte("invoice_date",STOCK_START_DATE).lte("invoice_date",date)
@@ -1470,7 +1471,10 @@
             .select("product_id,entry_date,purchase_qty,sale_qty")
             .eq("user_id",user.id)
             .gte("entry_date",STOCK_START_DATE).lte("entry_date",date)
-            .order("entry_date").order("product_id"))
+            .order("entry_date").order("product_id")),
+          fetchAllInventoryRows(() => db.from("inventory_opening_overrides")
+            .select("product_id,effective_date,opening_qty")
+            .eq("user_id",user.id).lte("effective_date",date).order("effective_date"))
         ]);
 
         const purchaseDateById=Object.fromEntries(purchaseHeaders.map(x=>[String(x.id),x.invoice_date]));
@@ -1521,9 +1525,18 @@
           }
         }
 
+        const latestOpeningOverride={};
+        for(const row of openingOverrides)latestOpeningOverride[String(row.product_id)]=row;
         for(const p of products){
-          const k=String(p.id);
-          nextOpening[k]=num(p.opening_stock)+(priorPurchase[k]||0)-(priorSale[k]||0);
+          const k=String(p.id),override=latestOpeningOverride[k];
+          if(!override)nextOpening[k]=num(p.opening_stock)+(priorPurchase[k]||0)-(priorSale[k]||0);
+          else{
+            const from=dateOnly(override.effective_date);let ap=0,as=0;
+            for(const x of purchaseItems){if(String(x.product_id)===k){const d=dateOnly(purchaseDateById[String(x.invoice_id)]);if(d>=from&&d<date)ap+=num(x.quantity);}}
+            for(const x of saleItems){if(String(x.product_id)===k){const d=dateOnly(saleDateById[String(x.sale_id)]);if(d>=from&&d<date)as+=num(x.quantity);}}
+            for(const x of manualRows){if(String(x.product_id)===k){const d=dateOnly(x.entry_date);if(d>=from&&d<date){ap+=num(x.purchase_qty);as+=num(x.sale_qty);}}}
+            nextOpening[k]=num(override.opening_qty)+ap-as;
+          }
           nextPurchased[k]=dayPurchase[k]||0;
           nextInvoicePurchased[k]=dayInvoicePurchase[k]||0;
           nextSold[k]=daySale[k]||0;
@@ -1718,6 +1731,12 @@
      localStorage.setItem(inventoryVisibilityStorageKey(),el.value==="full"?"full":"active");
      drawProducts();
     }
+    function toggleInventoryOpeningEdit(){
+      inventoryOpeningEditMode=!inventoryOpeningEditMode;
+      const btn=$("editOpeningBtn");if(btn)btn.textContent=inventoryOpeningEditMode?"✓ Opening Edit Enabled":"✎ Edit Opening Stock";
+      const status=$("inventoryDateStatus");if(status)status.textContent=inventoryOpeningEditMode?"Opening edit mode ON: selected date ki Opening quantities edit karke Final Save karein. Ye correction isi date se future carry-forward ko update karega.":"Opening edit mode OFF. Opening values locked rahengi; normal purchase/sale entry continue karein.";
+      drawProducts();
+    }
     function drawProducts(){
       if(!$("inventoryVisibilityMode")?.value)loadInventoryVisibilityChoice();
       const visibility=$("inventoryVisibilityMode")?.value|| (inventoryDateHasBeenSaved?"active":"full");
@@ -1761,7 +1780,7 @@
             const source=invoiceQty>0?`<small style="display:block;color:#075985;font-weight:800">FL2 Auto Received: ${invoiceQty.toLocaleString("en-IN")}</small>`:"<small style='display:block;color:#64748b'>No invoice received</small>";
             return `<td class="calc" title="Purchase is read-only. Add invoices in FL2 to Shop."><strong>${received.toLocaleString("en-IN")}</strong>${source}</td>`;
           }
-          return `<td><input aria-label="${safe(g.name)} ${sizes[k]} ${label}" id="${prefix}_${safe(x.id)}" type="number" min="0" step=".01" value="${arr[k]}" ${prefix==="opening"&&($("inventoryDate").value||STOCK_START_DATE)!==STOCK_START_DATE?"readonly title='Auto carried forward from previous day'":"oninput='recalculateInventoryLive()' onkeydown='inventoryEnterNext(event)'"}></td>`;
+          return `<td><input aria-label="${safe(g.name)} ${sizes[k]} ${label}" id="${prefix}_${safe(x.id)}" type="number" min="0" step=".01" value="${arr[k]}" ${prefix==="opening"&&($("inventoryDate").value||STOCK_START_DATE)!==STOCK_START_DATE&&!inventoryOpeningEditMode?"readonly title='Auto carried forward; use Edit Opening Stock to correct'":"oninput='recalculateInventoryLive()' onkeydown='inventoryEnterNext(event)'"}></td>`;
         }).join("");
         L.push(`<tr data-order-key="${safe(brandKey(g.name))}"><td><span class="inventory-drag-handle" title="Drag to reorder">⠿</span> ${idx+1}. ${safe(g.name)} <button class="btn secondary" style="padding:3px 6px;font-size:10px" onclick='editInventoryBrand(${JSON.stringify(g.products.map(x=>String(x.id)))})'>Edit name/rates</button> <button class="btn secondary" style="padding:3px 6px;font-size:10px" onclick='hideInventoryBrand(getInventoryBrandProductIds("liquor",${JSON.stringify(g.name)}),${JSON.stringify(g.name)})'>Hide</button></td>${inputs(o,"opening","opening stock")}${inputs(map.map(x=>x?num(inventoryPurchased[String(x.id)]):0),"reg_purchase","purchase")}${fmt(t)}${inputs(map.map(x=>x?(inventoryManualCurrent[String(x.id)]?.sale||0):0),"reg_sale","sale")}${fmtM(saleCalc)}${fmt(b)}${fmtM(v)}</tr>`);
       });
@@ -2071,7 +2090,7 @@
       if(!db||!user){alert("Pehle login karein.");return;}
       const date=$("inventoryDate").value||STOCK_START_DATE;
       if(date<STOCK_START_DATE){alert("02 Nov 2026 se pehle entry allowed nahi hai.");return;}
-      const saveOpening=(date===STOCK_START_DATE);
+      const saveOpening=(date===STOCK_START_DATE||inventoryOpeningEditMode);
       const openingUpdates=[],movementRows=[];
       for(const p of products){
         const id=String(p.id),openingEl=$("opening_"+id),purchaseEl=$("reg_purchase_"+id),saleEl=$("reg_sale_"+id);
@@ -2092,11 +2111,15 @@
       try{
         const tasks=[];
         if(openingUpdates.length){
-          tasks.push(Promise.all(openingUpdates.map(async item=>{
-            const {data,error}=await db.from("inventory_products").update({opening_stock:item.value}).eq("id",item.product.id).select("id,opening_stock").single();
-            if(error)throw error;
-            return {item,data};
-          })).then(results=>{results.forEach(({item,data})=>{item.product.opening_stock=data.opening_stock;});}));
+          if(date===STOCK_START_DATE){
+            tasks.push(Promise.all(openingUpdates.map(async item=>{
+              const {data,error}=await db.from("inventory_products").update({opening_stock:item.value}).eq("id",item.product.id).select("id,opening_stock").single();
+              if(error)throw error;return {item,data};
+            })).then(results=>{results.forEach(({item,data})=>{item.product.opening_stock=data.opening_stock;});}));
+          }else{
+            const rows=openingUpdates.map(item=>({user_id:user.id,product_id:item.product.id,effective_date:date,opening_qty:item.value,updated_at:new Date().toISOString()}));
+            tasks.push(db.from("inventory_opening_overrides").upsert(rows,{onConflict:"user_id,product_id,effective_date"}).then(({error})=>{if(error)throw error;}));
+          }
         }
         if(movementRows.length){
           tasks.push(db.from("inventory_register_entries").upsert(movementRows,{onConflict:"user_id,product_id,entry_date"}).then(({error})=>{if(error)throw error;}));
@@ -2131,6 +2154,8 @@
         }
 
         inventoryWriteCompleted=true;
+        inventoryOpeningEditMode=false;
+        if($("editOpeningBtn"))$("editOpeningBtn").textContent="✎ Edit Opening Stock";
         for(const row of movementRows){
           const id=String(row.product_id),old=inventoryManualCurrent[id]||{purchase:0,sale:0},tot=inventoryManualTotals[id]||{purchase:0,sale:0};
           inventoryPurchased[id]=(inventoryPurchased[id]||0)-num(old.purchase)+row.purchase_qty;
@@ -2140,9 +2165,9 @@
         }
         await loadInventoryForDate();
         recalculateInventoryLive();
-        setMsg("inventoryDateStatus",saveOpening?"Opening stock, purchase aur sale quantities Supabase mein save ho gayi hain. Is saved date par zero-activity brands hide rahenge.":"Purchase aur sale quantities Supabase mein save ho gayi hain. Is saved date par zero-activity brands hide rahenge; nayi date par poori brand list dikhegi.");
+        setMsg("inventoryDateStatus",openingUpdates.length?"Opening correction, purchase aur sale quantities Supabase mein save ho gayi hain. Ye date aur aage ke carry-forward par apply hogi.":"Purchase aur sale quantities Supabase mein save ho gayi hain.");
         await refresh(); if($("autoReportDate")){ $("autoReportDate").value=date; await loadDashboardAutoReport(date); } if($("dayCounterDate")){ $("dayCounterDate").value=date; await loadInventoryDayCounter(); } if($("cd")){ $("cd").value=date; await loadDailyClosing(); } if($("daybookDate")){ $("daybookDate").value=date; await loadDaybook(); }
-        alert(saveOpening?"Final Save successful: Opening Stock + Purchase + Sale Supabase mein save ho gaye.":"Final Save successful: Purchase + Sale Supabase mein save ho gaye. Opening Stock 02 Nov date par hi edit/save hota hai.");
+        alert(openingUpdates.length?"Final Save successful: selected date ki Opening correction aur Purchase/Sale Supabase mein save ho gaye. Future dates isi corrected Opening se carry-forward hongi.":"Final Save successful: Purchase + Sale Supabase mein save ho gaye.");
       }catch(e){
         if(inventoryWriteCompleted){
           setMsg("inventoryDateStatus","Inventory data Supabase mein save ho gaya, lekin refresh/report load nahi ho paya: "+(e.message||String(e))+". Date reload karke saved values verify karein.");
