@@ -1489,32 +1489,33 @@
           obj[k]=(obj[k]||0)+num(q);
         };
 
+        const dateOnly=value=>String(value||"").slice(0,10);
         for(const x of purchaseItems){
-          const d=purchaseDateById[String(x.invoice_id)];
-          // Keep invoice/Excise/Stock-In quantities separate from manual register entries
-          // so the Inventory row can show the exact brand-wise received quantity without
-          // copying it into the editable manual-purchase field (which would double count).
+          const d=dateOnly(purchaseDateById[String(x.invoice_id)]);
+          // Compare calendar dates only; timestamp/timezone formatting must never
+          // pull today's scanned invoice into the next day's Opening Stock.
           if(d===date){
             add(dayPurchase,x.product_id,x.quantity);
             add(dayInvoicePurchase,x.product_id,x.quantity);
-          }else{
+          }else if(d<date){
             add(priorPurchase,x.product_id,x.quantity);
           }
         }
         for(const x of saleItems){
-          const d=saleDateById[String(x.sale_id)];
-          add(d===date?daySale:priorSale,x.product_id,x.quantity);
+          const d=dateOnly(saleDateById[String(x.sale_id)]);
+          if(d===date)add(daySale,x.product_id,x.quantity);
+          else if(d<date)add(priorSale,x.product_id,x.quantity);
         }
 
         for(const x of manualRows){
           const k=String(x.product_id);
-          if(x.entry_date===date){
+          if(dateOnly(x.entry_date)===date){
             // Unique key is user_id + product_id + entry_date: one row per product/date.
             nextManualCurrent[k]={purchase:num(x.purchase_qty),sale:num(x.sale_qty)};
             nextManualTotals[k]={purchase:num(x.purchase_qty),sale:num(x.sale_qty)};
             add(dayPurchase,k,x.purchase_qty);
             add(daySale,k,x.sale_qty);
-          }else{
+          }else if(dateOnly(x.entry_date)<date){
             add(priorPurchase,k,x.purchase_qty);
             add(priorSale,k,x.sale_qty);
           }
