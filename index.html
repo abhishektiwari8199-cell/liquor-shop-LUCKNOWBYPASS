@@ -3798,7 +3798,7 @@
      if(button){button.disabled=true;button.textContent="Saving invoice & stock…";}
      try{
       const {data,error}=await db.rpc("fl2_save_excise_invoice",{p_pass:fl2ExciseDraft.pass,p_items:items});if(error)throw error;
-      fl2ExciseMsg(`Invoice and stock saved successfully. Pass ${data.invoice_number} · ${data.total_bottles} bottles · Purchase value ${money(data.total_purchase_value)}.`);
+      fl2ExciseMsg(`Invoice and stock saved successfully. Pass ${data.invoice_number} · ${data.total_bottles} bottles · Purchase value ${money(data.total_purchase_value)} · Replaced ${Number(data.replaced_manual_purchase_rows||0)} old manual purchase rows. Sales entries preserved.`);
       $("fl2ExcisePreview").style.display="none";$("fl2IndentFinancialSummary").style.display="none";fl2ExciseDraft=null;await loadProducts();await refresh();
      }catch(e){fl2ExciseMsg("Save failed: "+(e.message||String(e))+". No success was reported; check invoice/pass duplicate status before retrying.",true);}
      finally{if(button){button.disabled=false;button.textContent="✓ Confirm Purchase & Receive Full Stock";}}
