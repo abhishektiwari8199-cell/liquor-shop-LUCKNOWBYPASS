@@ -1013,6 +1013,17 @@
          <div class="kpi glass"><small>Profit After Sales (Before Expenses)</small><strong id="mcNet">₹0.00</strong></div>
         </div>
         <div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>Reconciliation Check</th><th>Amount</th><th>Meaning</th></tr></thead><tbody id="fl2MonthCloseChecks"><tr><td colspan="3" class="empty">Generate report to see whether sale collections match.</td></tr></tbody></table></div>
+        <div class="section-head" style="margin:18px 0 8px"><div><h3>Department-wise Purchase &amp; Statement Matching</h3><p>Liquor aur Beer ki FL2 purchase alag dekhein. Supplier statement ka total enter karke invoice amount se difference milayein.</p></div><button class="btn secondary" type="button" onclick="downloadFl2MonthClosePdf()">↓ Download Month Report PDF</button></div>
+        <div class="table-wrap"><table><thead><tr><th>Department</th><th>Invoice Count</th><th>Wholesale</th><th>TCS</th><th>Total with TCS</th><th>Invoice MRP</th></tr></thead><tbody id="fl2MonthDeptRows"><tr><td colspan="6" class="empty">Generate month report first.</td></tr></tbody></table></div>
+        <div class="panel glass" style="margin-top:12px;padding:14px">
+         <div class="section-head" style="margin:0 0 10px"><div><h3>Supplier Statement Matching</h3><p>Apne supplier statement mein jo monthly amount hai, woh enter karein. Invoice total se difference automatic niklega; statement amount save rahega.</p></div><button class="btn" type="button" onclick="saveFl2PurchaseStatement(this)">Save Statement Amounts</button></div>
+         <div class="form-grid">
+          <label>Liquor Statement Total (₹)<input id="fl2StmtLiquor" type="number" min="0" step="0.01" placeholder="Enter liquor statement amount" oninput="renderFl2StatementDiff()"></label>
+          <label>Beer Statement Total (₹)<input id="fl2StmtBeer" type="number" min="0" step="0.01" placeholder="Enter beer statement amount" oninput="renderFl2StatementDiff()"></label>
+         </div>
+         <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Department</th><th>FL2 Invoice Total</th><th>Supplier Statement</th><th>Difference</th><th>Status</th></tr></thead><tbody id="fl2StmtDiffRows"><tr><td colspan="5">Generate report and enter statement totals.</td></tr></tbody></table></div>
+         <div class="status" id="fl2StatementStatus">Statement totals are saved by month and department. Difference = Statement − FL2 invoice total.</div>
+        </div>
         <div class="status">Calculation notes: Invoice wholesale/TCS totals are taken from saved invoice headers. Manual purchase entries without a matching invoice and non-billed sales are estimated using current saved product rates. Cash/Online uses Night Cash Received, with Daily Counter fallback only for dates without Night Cash rows. Rokad is shown separately and excluded from the sale-vs-receipt gap to avoid treating carried cash as today's collection. Profit is an estimate, not audited accounts.</div>
        </div>
        <div class="section-head"><div><h3>Financial Performance Snapshot</h3><p>Selected period totals · all amounts in INR</p></div></div>
@@ -4108,6 +4119,48 @@
     }
     function fl2MonthKey(date){return String(date||"").slice(0,7)}
     function fl2MonthLabel(key){const [y,m]=key.split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString("en-IN",{month:"short",year:"numeric"})}
+    function renderFl2StatementDiff(){
+     const d=window.fl2MonthCloseData;if(!d?.deptTotals)return;
+     const rows=["liquor","beer"].map(cat=>{
+      const input=$(cat==="liquor"?"fl2StmtLiquor":"fl2StmtBeer"),raw=input?.value,has=raw!==""&&raw!=null,statement=has?num(raw):null,invoice=d.deptTotals[cat].total,diff=has?statement-invoice:null;
+      return `<tr><td><b>${cat.toUpperCase()}</b></td><td>${money(invoice)}</td><td>${has?money(statement):"Not entered"}</td><td>${has?money(diff):"—"}</td><td>${!has?"Pending":Math.abs(diff)<.01?"MATCHED":"CHECK DIFFERENCE"}</td></tr>`;
+     }).join("");
+     $("fl2StmtDiffRows").innerHTML=rows;
+    }
+    async function saveFl2PurchaseStatement(button){
+     const d=window.fl2MonthCloseData;if(!d?.month||!db||!user){setMsg("fl2StatementStatus","Pehle month report generate karein.");return;}
+     const vals=[["liquor","fl2StmtLiquor"],["beer","fl2StmtBeer"]],rows=[];
+     for(const [category,id] of vals){const raw=$(id)?.value;if(raw===""||raw==null)continue;const amount=Number(raw);if(!Number.isFinite(amount)||amount<0){setMsg("fl2StatementStatus","Statement amount valid aur zero se bada hona chahiye.");return;}rows.push({user_id:user.id,report_month:d.from,category,statement_amount:amount,updated_at:new Date().toISOString()});}
+     if(!rows.length){setMsg("fl2StatementStatus","Kam se kam Liquor ya Beer statement amount enter karein.");return;}
+     if(button){button.disabled=true;button.textContent="Saving…";}
+     try{const {error}=await db.from("purchase_statement_reconciliation").upsert(rows,{onConflict:"user_id,report_month,category"});if(error)throw error;renderFl2StatementDiff();setMsg("fl2StatementStatus","Statement amount month-wise Supabase mein save ho gaya. Difference FL2 invoice total ke against compare ho raha hai.");}
+     catch(e){setMsg("fl2StatementStatus","Statement save failed: "+(e.message||String(e)));}
+     finally{if(button){button.disabled=false;button.textContent="Save Statement Amounts";}}
+    }
+    async function downloadFl2MonthClosePdf(){
+     const d=window.fl2MonthCloseData;if(!d?.month){alert("Pehle Month-End Report generate karein.");return;}
+     if(!window.jspdf?.jsPDF){alert("PDF library load nahi hui. Internet connection check karein.");return;}
+     const {jsPDF}=window.jspdf,doc=new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
+     await applyOfficePdfStyle(doc,"Month-End Purchase & Reconciliation Report");
+     const left=12;let y=16;
+     doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text("ABHISHEK COMPOSITE - MONTH-END RECONCILIATION",left,y);y+=8;
+     doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text("Period: "+d.from+" to "+d.to,left,y);y+=9;
+     doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("DEPARTMENT-WISE PURCHASE",left,y);y+=7;
+     const cols=[left,left+40,left+75,left+125,left+165,left+210];
+     const headers=["Department","Invoices","Wholesale","TCS","Total with TCS","Invoice MRP"];
+     doc.setFontSize(9);doc.setFont("helvetica","bold");headers.forEach((h,i)=>doc.text(h,cols[i],y));y+=6;
+     doc.setFont("helvetica","normal");
+     ["liquor","beer"].forEach(cat=>{const v=d.deptTotals[cat],vals=[cat.toUpperCase(),String(v.count),officePdfNumber(v.wholesale),officePdfNumber(v.tcs),officePdfNumber(v.total),officePdfNumber(v.mrp)];vals.forEach((v,i)=>doc.text(v,cols[i],y));y+=7;});
+     y+=4;doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("SUPPLIER STATEMENT MATCHING",left,y);y+=7;
+     headers=["Department","FL2 Invoice Total","Supplier Statement","Difference","Status"];const x=[left,left+45,left+105,left+165,left+220];
+     doc.setFontSize(9);headers.forEach((h,i)=>doc.text(h,x[i],y));y+=6;doc.setFont("helvetica","normal");
+     for(const cat of ["liquor","beer"]){const v=d.deptTotals[cat],raw=$(cat==="liquor"?"fl2StmtLiquor":"fl2StmtBeer")?.value,has=raw!==""&&raw!=null,amt=has?Number(raw):null,diff=has?amt-v.total:null;[cat.toUpperCase(),officePdfNumber(v.total),has?officePdfNumber(amt):"Not entered",has?officePdfNumber(diff):"-",!has?"PENDING":Math.abs(diff)<.01?"MATCHED":"CHECK"].forEach((v,i)=>doc.text(v,x[i],y));y+=7;}
+     y+=5;doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("MONTH-END SUMMARY",left,y);y+=7;doc.setFont("helvetica","normal");doc.setFontSize(10);
+     const summary=[["Total Purchase Wholesale",d.purchaseWholesale],["TCS Recorded",d.purchaseTcs],["Purchase Outlay incl. TCS",d.purchaseOutlay],["Total Sales",d.saleAmount],["Cash Received",d.cash],["Online Received",d.online],["Collection Difference (Sale - Cash/Online)",d.gap],["Profit After Sales (before expenses)",d.gross],["Expenses (shown separately)",d.expenses]];
+     summary.forEach(([label,value])=>{doc.text(label,left,y);doc.text(officePdfNumber(value),left+105,y);y+=6;});
+     doc.save("Abhishek-Composite-Month-End-"+d.month+".pdf");
+    }
+
     async function loadFl2MonthClose(button){
      if(!db||!user){setMsg("fl2MonthCloseStatus","Admin login required.");return;}
      const month=$("fl2MonthClose")?.value;
@@ -4154,6 +4207,16 @@
        unbilledSaleQty+=looseSaleQty;unbilledSaleAmount+=looseSaleQty*mrp;unbilledCogs+=looseSaleQty*wh;
       }
       const invoiceWholesale=invoiceRows.reduce((a,x)=>a+num(x.wholesale_amount),0),invoiceTcs=invoiceRows.reduce((a,x)=>a+num(x.tcs_amount),0),invoiceOutlay=invoiceRows.reduce((a,x)=>a+num(x.total_amount_to_pay),0);
+      const deptTotals={liquor:{count:0,wholesale:0,tcs:0,total:0,mrp:0},beer:{count:0,wholesale:0,tcs:0,total:0,mrp:0}};
+      for(const inv of invoiceRows){const cat=String(inv.category||"").toLowerCase();if(!deptTotals[cat])continue;const d=deptTotals[cat];d.count++;d.wholesale+=num(inv.wholesale_amount);d.tcs+=num(inv.tcs_amount);d.total+=num(inv.total_amount_to_pay);d.mrp+=num(inv.mrp_total);}
+      window.fl2MonthCloseData={month,from,to,invoiceRows,deptTotals,purchaseWholesale, purchaseTcs,purchaseOutlay,saleAmount:0,cash:0,online:0,expenses:0,gross:0};
+      $("fl2MonthDeptRows").innerHTML=["liquor","beer"].map(cat=>{const d=deptTotals[cat];return `<tr><td><b>${cat==="liquor"?"LIQUOR":"BEER"}</b></td><td>${d.count}</td><td>${money(d.wholesale)}</td><td>${money(d.tcs)}</td><td>${money(d.total)}</td><td>${money(d.mrp)}</td></tr>`}).join("");
+      const {data:statementRows,error:statementError}=await db.from("purchase_statement_reconciliation").select("category,statement_amount").eq("user_id",user.id).eq("report_month",from);
+      if(statementError)throw statementError;
+      const statementMap=new Map((statementRows||[]).map(x=>[x.category,num(x.statement_amount)]));
+      $("fl2StmtLiquor").value=statementMap.has("liquor")?statementMap.get("liquor"):"";
+      $("fl2StmtBeer").value=statementMap.has("beer")?statementMap.get("beer"):"";
+      renderFl2StatementDiff();
       const purchaseWholesale=invoiceWholesale+manualPurchaseCost,purchaseTcs=invoiceTcs+manualPurchaseTcs,purchaseOutlay=invoiceOutlay+manualPurchaseCost+manualPurchaseTcs;
       const saleAmount=actualBilledSales+unbilledSaleAmount,cogs=billedCogs+unbilledCogs,gross=saleAmount-cogs;
       const expenses=expenseRows.reduce((a,x)=>a+num(x.amount),0),net=gross;
@@ -4164,6 +4227,7 @@
       const allCashDates=new Set([...nightDates,...counterByDate.keys(),...rokadByDate.keys()]);
       for(const d of allCashDates){if(nightDates.has(d)){const v=cashByDate.get(d)||{};cash+=num(v.cash);online+=num(v.online);rokad+=num(v.rokad);}else{const v=counterByDate.get(d)||{};cash+=num(v.cash);online+=num(v.online);rokad+=num(rokadByDate.get(d));}}
       const gap=saleAmount-cash-online,received=cash+online,netAfterCollection=received-expenses;
+      Object.assign(window.fl2MonthCloseData,{saleAmount,cash,online,expenses,gross,received,gap,rokad,purchaseWholesale,purchaseTcs,purchaseOutlay});
       const vals={mcPurchase:money(purchaseWholesale),mcTcs:money(purchaseTcs),mcOutlay:money(purchaseOutlay),mcSales:money(saleAmount),mcCash:money(cash),mcOnline:money(online),mcGap:money(gap),mcGross:money(gross),mcExpenses:money(expenses),mcNet:money(net)};
       Object.entries(vals).forEach(([id,value])=>{if($(id))$(id).textContent=value;});
       const gapLabel=gap>0.01?"Collection shortfall":gap<-.01?"Extra collection / advance":"Matched";
