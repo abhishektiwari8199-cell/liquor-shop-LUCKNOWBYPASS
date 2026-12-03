@@ -4189,19 +4189,21 @@
      if(from<minAllowed){setMsg("fl2ReconStatus",`Reconciliation is limited to the latest six months. Select ${minAllowed} or later.`);return}
      setMsg("fl2ReconStatus","Fetching Inventory movements, Night Cash and Expense Register…");
      try{
-      const [movementResult,counterResult,expenseResult,dailyCashResult,nightCashResult]=await Promise.all([
-       db.from("inventory_register_entries").select("product_id,entry_date,purchase_qty,sale_qty").eq("user_id",user.id).gte("entry_date",from).lte("entry_date",to).order("entry_date"),
-       db.from("inventory_day_summary").select("record_date,category,cash_received,online_received").eq("user_id",user.id).gte("record_date",from).lte("record_date",to).order("record_date"),
-       db.from("daily_expenses").select("expense_date,amount,payment_type,category").eq("user_id",user.id).gte("expense_date",from).lte("expense_date",to),
-       db.from("daily_cash").select("record_date,credit_rokad").eq("user_id",user.id).gte("record_date",from).lte("record_date",to),
-       db.from("night_cash_received").select("record_date,category,cash_received,online_received,rokad_received").eq("user_id",user.id).gte("record_date",from).lte("record_date",to)
+      const [movements,counters,expenses,dailyCashRows,nightRows]=await Promise.all([
+       fetchAllInventoryRows(()=>db.from("inventory_register_entries").select("product_id,entry_date,purchase_qty,sale_qty").eq("user_id",user.id).gte("entry_date",from).lte("entry_date",to).order("entry_date")),
+       fetchAllInventoryRows(()=>db.from("inventory_day_summary").select("record_date,category,cash_received,online_received").eq("user_id",user.id).gte("record_date",from).lte("record_date",to).order("record_date")),
+       fetchAllInventoryRows(()=>db.from("daily_expenses").select("expense_date,amount,payment_type,category").eq("user_id",user.id).gte("expense_date",from).lte("expense_date",to)),
+       fetchAllInventoryRows(()=>db.from("daily_cash").select("record_date,credit_rokad").eq("user_id",user.id).gte("record_date",from).lte("record_date",to)),
+       fetchAllInventoryRows(()=>db.from("night_cash_received").select("record_date,category,cash_received,online_received,rokad_received").eq("user_id",user.id).gte("record_date",from).lte("record_date",to))
       ]);
-      for(const r of [movementResult,counterResult,expenseResult,dailyCashResult,nightCashResult])if(r.error)throw r.error;
-      const movements=movementResult.data||[],counters=counterResult.data||[],expenses=expenseResult.data||[],dailyCashRows=dailyCashResult.data||[],nightRows=nightCashResult.data||[];
       const productIds=[...new Set(movements.map(x=>String(x.product_id)).filter(Boolean))];
       const productMap=new Map(products.map(x=>[String(x.id),x]));
       const unknown=productIds.filter(id=>!productMap.has(id));
-      if(unknown.length){const {data,error}=await db.from("inventory_products").select("id,category,mrp,wholesale_price").eq("user_id",user.id).in("id",unknown);if(error)throw error;for(const x of data||[])productMap.set(String(x.id),x)}
+      for(let i=0;i<unknown.length;i+=300){
+       const batch=unknown.slice(i,i+300);
+       const fetched=await fetchAllInventoryRows(()=>db.from("inventory_products").select("id,category,mrp,wholesale_price").eq("user_id",user.id).in("id",batch));
+       for(const x of fetched)productMap.set(String(x.id),x);
+      }
       const daily=new Map(),monthly=new Map();
       const blank=()=>({liquorPurchaseQty:0,beerPurchaseQty:0,purchaseQty:0,wholesaleCost:0,incomingMrp:0,saleQty:0,actualSales:0,grossProfit:0,cash:0,online:0,rokad:0,expenses:0});
       const get=(map,key)=>{if(!map.has(key))map.set(key,blank());return map.get(key)};
