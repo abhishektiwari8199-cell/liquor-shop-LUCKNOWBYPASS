@@ -938,6 +938,18 @@
        </div>
        <div class="status" id="fl2PurchaseHistoryMsg">Loading scanned purchase history…</div>
        <div class="table-wrap"><table style="min-width:1100px"><thead><tr><th>Date</th><th>Invoice / Pass No.</th><th>Supplier</th><th>Category</th><th>Bottles</th><th>Wholesale Amount</th><th>TCS</th><th>Total Payable</th><th>MRP Total</th><th>Items / Delete</th></tr></thead><tbody id="fl2PurchaseHistoryRows"><tr><td colspan="10" class="empty">Purchase history loading…</td></tr></tbody></table></div>
+       <div class="panel glass" style="margin-top:18px;border:1px solid rgba(245,197,66,.42)">
+        <div class="section-head" style="margin-top:0"><div><h3>Manual Purchase Entries — Pending QR Scan</h3><p>Purani manual purchase entries yahan dikhenगी. Usi receiving date ka Excise QR scan karke Confirm karein; matched brand/size ki manual quantity automatic zero hokar scanned invoice se replace hogi.</p></div><span class="tag">NO DOUBLE ENTRY</span></div>
+        <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))">
+         <label>Manual entry from<input type="date" id="fl2ManualFrom"></label>
+         <label>Manual entry to<input type="date" id="fl2ManualTo"></label>
+         <label>Department<select id="fl2ManualCategory"><option value="all">Liquor & Beer</option><option value="liquor">Liquor</option><option value="beer">Beer</option></select></label>
+         <div style="align-self:end"><button class="btn" type="button" onclick="loadFl2ManualPurchaseEntries(this)">Find Manual Entries</button></div>
+        </div>
+        <div class="status" id="fl2ManualPurchaseMsg">Loading manual purchase entries…</div>
+        <div class="table-wrap"><table style="min-width:680px"><thead><tr><th>Entry Date</th><th>Department</th><th>Brand</th><th>Size</th><th>Manual Purchase Qty</th><th>Next Step</th></tr></thead><tbody id="fl2ManualPurchaseRows"><tr><td colspan="6" class="empty">Loading…</td></tr></tbody></table></div>
+        <div class="status">Important: QR scan ka receiving date manual entry ki date ke barabar rakhein. Sirf scanned invoice mein matched product IDs ki manual purchase replace hogi; unmatched manual rows safe rahengi. Sale quantity, sale history aur doosri dates change nahi hongi.</div>
+       </div>
        <div class="status">Safety: invoice delete tabhi hoga jab us invoice ke bottles/cases scan na hue hon aur uske product par us date ke baad sale record na ho. Isse stock aur sales history safe rahegi.</div>
       </div>
       <div id="fl2WholesalePanel" class="panel glass" style="display:none">
@@ -3744,7 +3756,7 @@
      ["fl2InvoicePanel","fl2WholesalePanel","fl2ReportPanel","fl2ReconciliationPanel"].forEach(id=>{
       const el=$(id);if(el){el.style.display=(panels[which]||[]).includes(id)?"block":"none";el.style.marginTop="0";}
      });
-     if(which==="invoice"){if(!$("fl2Date").value)$("fl2Date").value=today();if(!$("fl2PurchaseFrom").value)$("fl2PurchaseFrom").value=fl2SixMonthsAgo();if(!$("fl2PurchaseTo").value)$("fl2PurchaseTo").value=today();fl2FillBrands();loadFl2PurchaseHistory()}
+     if(which==="invoice"){if(!$("fl2Date").value)$("fl2Date").value=today();if(!$("fl2PurchaseFrom").value)$("fl2PurchaseFrom").value=fl2SixMonthsAgo();if(!$("fl2PurchaseTo").value)$("fl2PurchaseTo").value=today();if(!$("fl2ManualFrom").value)$("fl2ManualFrom").value=STOCK_START_DATE;if(!$("fl2ManualTo").value)$("fl2ManualTo").value=today();fl2FillBrands();loadFl2PurchaseHistory();loadFl2ManualPurchaseEntries()}
      if(which==="wholesale"){fl2WholesaleSection("home");fl2OpenWholesale();}
      if(which==="report"){if(!$("fl2From").value)$("fl2From").value=today().slice(0,7)+"-01";if(!$("fl2To").value)$("fl2To").value=today();fl2FillFilterBrands()}
      if(which==="reconciliation"){if(!$("fl2ReconTo").value)$("fl2ReconTo").value=today();if(!$("fl2ReconFrom").value)$("fl2ReconFrom").value=fl2SixMonthsAgo();loadFl2Reconciliation()}
@@ -3891,8 +3903,8 @@
      if(button){button.disabled=true;button.textContent="Saving invoice & stock…";}
      try{
       const {data,error}=await db.rpc("fl2_save_excise_invoice",{p_pass:fl2ExciseDraft.pass,p_items:items});if(error)throw error;
-      fl2ExciseMsg(`Invoice and stock saved successfully. Pass ${data.invoice_number} · ${data.total_bottles} bottles · Purchase value ${money(data.total_purchase_value)} · Replaced ${Number(data.replaced_manual_purchase_rows||0)} old manual purchase rows. Sales entries preserved.`);
-      $("fl2ExcisePreview").style.display="none";$("fl2IndentFinancialSummary").style.display="none";fl2ExciseDraft=null;await loadProducts();await refresh();
+      fl2ExciseMsg(`Invoice and stock saved successfully. Pass ${data.invoice_number} · ${data.total_bottles} bottles · Purchase value ${money(data.total_purchase_value)} · Replaced ${Number(data.replaced_manual_purchase_rows||0)} old manual purchase rows for matched products on ${data.receiving_date||"the receiving date"}. Sale quantities and sale history preserved. If manual rows remain, check Pending QR Scan for unmatched brands or date mismatch.`);
+      $("fl2ExcisePreview").style.display="none";$("fl2IndentFinancialSummary").style.display="none";fl2ExciseDraft=null;await loadProducts();await refresh();await loadFl2PurchaseHistory();await loadFl2ManualPurchaseEntries();
      }catch(e){fl2ExciseMsg("Save failed: "+(e.message||String(e))+". No success was reported; check invoice/pass duplicate status before retrying.",true);}
      finally{if(button){button.disabled=false;button.textContent="✓ Confirm Purchase & Receive Full Stock";}}
     }
@@ -3965,6 +3977,28 @@
       setMsg("fl2PurchaseHistoryMsg",records.length+" scanned invoices · "+records.reduce((a,x)=>a+x.qty,0).toLocaleString("en-IN")+" bottles. Null TCS/MRP records ke liye 2% / available line rates se estimate dikhaya gaya hai.");
      }catch(e){setMsg("fl2PurchaseHistoryMsg","Purchase history load nahi hui: "+(e.message||String(e)));}
      finally{if(button){button.disabled=false;button.textContent="↻ Refresh History";}}
+    }
+    async function loadFl2ManualPurchaseEntries(button){
+     if(!db||!user)return;
+     const from=$("fl2ManualFrom")?.value||STOCK_START_DATE,to=$("fl2ManualTo")?.value||today(),category=$("fl2ManualCategory")?.value||"all";
+     if(from>to){setMsg("fl2ManualPurchaseMsg","Date range sahi select karein.");return;}
+     if(button){button.disabled=true;button.textContent="Loading…";}
+     setMsg("fl2ManualPurchaseMsg","Manual purchase entries load ho rahi hain…");
+     try{
+      const rows=await fetchAllInventoryRows(()=>db.from("inventory_register_entries")
+       .select("product_id,entry_date,purchase_qty")
+       .eq("user_id",user.id).gt("purchase_qty",0)
+       .gte("entry_date",from).lte("entry_date",to)
+       .order("entry_date",{ascending:false}).order("product_id"));
+      const pending=rows.map(r=>{
+       const p=products.find(x=>String(x.id)===String(r.product_id));
+       return {...r,product:p||null};
+      }).filter(r=>r.product&& (category==="all"||String(r.product.category||"").toLowerCase()===category));
+      const total=pending.reduce((a,r)=>a+num(r.purchase_qty),0);
+      $("fl2ManualPurchaseRows").innerHTML=pending.map(r=>'<tr><td>'+safe(String(r.entry_date).slice(0,10))+'</td><td>'+safe(String(r.product.category||"").toUpperCase())+'</td><td>'+safe(r.product.brand_name)+'</td><td>'+safe(r.product.size)+'</td><td><b>'+num(r.purchase_qty).toLocaleString("en-IN")+'</b></td><td><span class="tag">Scan same date invoice</span></td></tr>').join("")||'<tr><td colspan="6" class="empty">Is date range mein koi manual purchase entry pending nahi hai.</td></tr>';
+      setMsg("fl2ManualPurchaseMsg",pending.length+" manual product/date entries pending · "+total.toLocaleString("en-IN")+" bottles. Matching QR invoice confirm hone par ye manual quantities replace hongi.");
+     }catch(e){setMsg("fl2ManualPurchaseMsg","Manual entries load nahi hui: "+(e.message||String(e)));}
+     finally{if(button){button.disabled=false;button.textContent="Find Manual Entries";}}
     }
     function fl2RenderPurchaseKpis(records){
      const invoices=records.length,wholesale=records.reduce((a,x)=>a+x.wholesale,0),tcs=records.reduce((a,x)=>a+x.tcs,0),mrp=records.reduce((a,x)=>a+x.mrp,0);
