@@ -1010,7 +1010,7 @@
          <div class="kpi glass"><small>Sale − Cash/Online Gap</small><strong id="mcGap">₹0.00</strong></div>
          <div class="kpi glass"><small>Estimated Gross Profit</small><strong id="mcGross">₹0.00</strong></div>
          <div class="kpi glass"><small>Total Expenses</small><strong id="mcExpenses">₹0.00</strong></div>
-         <div class="kpi glass"><small>Estimated Net Profit</small><strong id="mcNet">₹0.00</strong></div>
+         <div class="kpi glass"><small>Profit After Sales (Before Expenses)</small><strong id="mcNet">₹0.00</strong></div>
         </div>
         <div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>Reconciliation Check</th><th>Amount</th><th>Meaning</th></tr></thead><tbody id="fl2MonthCloseChecks"><tr><td colspan="3" class="empty">Generate report to see whether sale collections match.</td></tr></tbody></table></div>
         <div class="status">Calculation notes: Invoice wholesale/TCS totals are taken from saved invoice headers. Manual purchase entries without a matching invoice and non-billed sales are estimated using current saved product rates. Cash/Online uses Night Cash Received, with Daily Counter fallback only for dates without Night Cash rows. Rokad is shown separately and excluded from the sale-vs-receipt gap to avoid treating carried cash as today's collection. Profit is an estimate, not audited accounts.</div>
@@ -1025,7 +1025,7 @@
         <div class="kpi glass"><small>Cash + Online Received</small><strong id="frReceived">₹0.00</strong></div>
         <div class="kpi glass"><small>Rokad / Closing Cash</small><strong id="frRokad">₹0.00</strong></div>
         <div class="kpi glass"><small>Recorded Expenses</small><strong id="frExpenses">₹0.00</strong></div>
-        <div class="kpi glass"><small>Estimated Net Profit</small><strong id="frNetProfit">₹0.00</strong></div>
+        <div class="kpi glass"><small>Profit After Sales (Before Expenses)</small><strong id="frNetProfit">₹0.00</strong></div>
        </div>
        <div class="panel" style="margin-top:16px;border:1px solid #f5c54255;background:rgba(245,197,66,.07)">
         <div class="section-head" style="margin:0 0 8px"><div><h3>Party Statement — Purchase Amount</h3><p>Statement mein sirf amount record hoga; quantity enter ya calculate nahi ki jayegi.</p></div><span class="tag">AUTO-FETCH · PHASE 2</span></div>
@@ -4156,7 +4156,7 @@
       const invoiceWholesale=invoiceRows.reduce((a,x)=>a+num(x.wholesale_amount),0),invoiceTcs=invoiceRows.reduce((a,x)=>a+num(x.tcs_amount),0),invoiceOutlay=invoiceRows.reduce((a,x)=>a+num(x.total_amount_to_pay),0);
       const purchaseWholesale=invoiceWholesale+manualPurchaseCost,purchaseTcs=invoiceTcs+manualPurchaseTcs,purchaseOutlay=invoiceOutlay+manualPurchaseCost+manualPurchaseTcs;
       const saleAmount=actualBilledSales+unbilledSaleAmount,cogs=billedCogs+unbilledCogs,gross=saleAmount-cogs;
-      const expenses=expenseRows.reduce((a,x)=>a+num(x.amount),0),net=gross-expenses;
+      const expenses=expenseRows.reduce((a,x)=>a+num(x.amount),0),net=gross;
       const nightDates=new Set(nightRows.map(x=>String(x.record_date))),cashByDate=new Map(),counterByDate=new Map(),rokadByDate=new Map(dailyCashRows.map(x=>[String(x.record_date),num(x.credit_rokad)]));
       for(const x of nightRows){const d=String(x.record_date),v=cashByDate.get(d)||{cash:0,online:0,rokad:0};v.cash+=num(x.cash_received);v.online+=num(x.online_received);v.rokad+=num(x.rokad_received);cashByDate.set(d,v);}
       for(const x of counterRows){const d=String(x.record_date),v=counterByDate.get(d)||{cash:0,online:0};v.cash+=num(x.cash_received);v.online+=num(x.online_received);counterByDate.set(d,v);}
@@ -4174,7 +4174,7 @@
        ["Rokad received (separate)",money(rokad),"Carried/rokad amount, sale collection gap mein include nahi kiya"],
        ["Purchase TCS",money(purchaseTcs),"Invoice TCS + estimated 2% TCS on manual purchase"],
        ["Purchase total outlay",money(purchaseOutlay),"Wholesale + TCS"],
-       ["Estimated net profit",money(net),"Sale − estimated cost of sold stock − recorded expenses"]
+       ["Profit after sales (before expenses)",money(net),"Sale − estimated cost of sold stock; expenses are shown separately and are not deducted"]
       ].map(x=>`<tr><td><b>${safe(x[0])}</b></td><td>${x[1]}</td><td>${safe(x[2])}</td></tr>`).join("");
       setMsg("fl2MonthCloseStatus",`${fl2MonthLabel(month)} report ready. ${invoiceRows.length} invoices, ${movements.length} inventory movement rows, ${saleHeaders.length} sale bills, ${expenseRows.length} expenses checked. Invoice TCS is exact from saved invoices; manual entries and unbilled sale values are estimated at current saved rates. Cash + Online collection gap excludes Rokad.`);
      }catch(e){setMsg("fl2MonthCloseStatus","Month-end report error: "+(e.message||String(e)));console.error(e);}
@@ -4254,8 +4254,8 @@
       $("frWholesaleCost").textContent=money(totals.wholesaleCost);$("frIncomingMrp").textContent=money(totals.incomingMrp);
       $("frActualSales").textContent=money(totals.actualSales);$("frGrossProfit").textContent=money(totals.grossProfit);
       $("frReceived").textContent=money(totals.cash+totals.online);$("frRokad").textContent=money(totals.rokad);
-      $("frExpenses").textContent=money(totals.expenses);$("frNetProfit").textContent=money(totals.grossProfit-totals.expenses);
-      $("fl2ReconMonthRows").innerHTML=monthKeys.map(key=>{const v=get(monthly,key),net=v.grossProfit-v.expenses;const beerMrp=movements.reduce((a,x)=>{if(fl2MonthKey(x.entry_date)!==key)return a;const pr=productMap.get(String(x.product_id));return String(pr?.category||"").toLowerCase()==="beer"?a+num(x.purchase_qty)*num(pr.mrp):a},0);return `<tr><td><b>${fl2MonthLabel(key)}</b></td><td>${v.liquorPurchaseQty.toLocaleString("en-IN",{maximumFractionDigits:2})}</td><td>${v.beerPurchaseQty.toLocaleString("en-IN",{maximumFractionDigits:2})}</td><td>${money(beerMrp)}</td><td>${money(v.wholesaleCost)}</td><td>${money(v.actualSales)}</td><td>${money(v.grossProfit)}</td><td>${money(v.cash)}</td><td>${money(v.online)}</td><td>${money(v.expenses)}</td><td>${money(net)}</td></tr>`}).join("");
+      $("frExpenses").textContent=money(totals.expenses);$("frNetProfit").textContent=money(totals.grossProfit);
+      $("fl2ReconMonthRows").innerHTML=monthKeys.map(key=>{const v=get(monthly,key),net=v.grossProfit;const beerMrp=movements.reduce((a,x)=>{if(fl2MonthKey(x.entry_date)!==key)return a;const pr=productMap.get(String(x.product_id));return String(pr?.category||"").toLowerCase()==="beer"?a+num(x.purchase_qty)*num(pr.mrp):a},0);return `<tr><td><b>${fl2MonthLabel(key)}</b></td><td>${v.liquorPurchaseQty.toLocaleString("en-IN",{maximumFractionDigits:2})}</td><td>${v.beerPurchaseQty.toLocaleString("en-IN",{maximumFractionDigits:2})}</td><td>${money(beerMrp)}</td><td>${money(v.wholesaleCost)}</td><td>${money(v.actualSales)}</td><td>${money(v.grossProfit)}</td><td>${money(v.cash)}</td><td>${money(v.online)}</td><td>${money(v.expenses)}</td><td>${money(net)}</td></tr>`}).join("");
       const dayKeys=[...daily.keys()].filter(date=>date>=from&&date<=to).sort();
       $("fl2ReconDayRows").innerHTML=dayKeys.map(date=>{const v=daily.get(date);return `<tr><td>${safe(date)}</td><td>${category==="all"?"Liquor + Beer":safe(category)}</td><td>${v.purchaseQty.toLocaleString("en-IN",{maximumFractionDigits:2})}</td><td>${money(v.wholesaleCost)}</td><td>${money(v.incomingMrp)}</td><td>${v.saleQty.toLocaleString("en-IN",{maximumFractionDigits:2})}</td><td>${money(v.actualSales)}</td><td>${money(v.grossProfit)}</td><td>${money(v.cash)}</td><td>${money(v.online)}</td><td>${money(v.rokad)}</td><td>${money(v.expenses)}</td></tr>`}).join("")||'<tr><td colspan="12" class="empty">No Inventory movement or cash records found for this period.</td></tr>';
       setMsg("fl2ReconStatus",`Reconciliation loaded: ${from} to ${to}. ${movements.length} Inventory movement rows, ${nightRows.length} Night Cash rows and ${expenses.length} Expense Register rows fetched. Profit is estimated using currently saved MRP / wholesale rates.`);
