@@ -993,6 +993,28 @@
         </div>
        </div>
        <div class="status" id="fl2ReconStatus">Choose a date range and run the audit. This report reads saved business records only; it does not edit stock or sales.</div>
+       <div class="panel" style="margin:16px 0;border:1px solid #f5c54288;background:linear-gradient(120deg,#173b5d,#102941)">
+        <div class="section-head" style="margin:0 0 12px"><div><h3>📅 Month-End Cash &amp; Profit Reconciliation</h3><p>Poore mahine ka maal, TCS, sale, collections aur expenses ka hisaab — kya sale ke hisaab se paisa receive hua?</p></div><span class="tag">MONTH CLOSE</span></div>
+        <div class="form-grid" style="grid-template-columns:minmax(180px,260px) auto;align-items:end">
+         <label>Select Month<input type="month" id="fl2MonthClose" value="2026-11"></label>
+         <button class="btn" type="button" onclick="loadFl2MonthClose(this)">↻ Generate Month-End Report</button>
+        </div>
+        <div class="status" id="fl2MonthCloseStatus">Month select karke Generate dabayein. Report saved invoices, inventory movements, bills, cash/online register aur expense register se banegi.</div>
+        <div class="kpis" style="margin-top:14px">
+         <div class="kpi glass"><small>Purchase Wholesale</small><strong id="mcPurchase">₹0.00</strong></div>
+         <div class="kpi glass"><small>TCS Paid / Recorded</small><strong id="mcTcs">₹0.00</strong></div>
+         <div class="kpi glass"><small>Total Purchase Outlay</small><strong id="mcOutlay">₹0.00</strong></div>
+         <div class="kpi glass"><small>Total Sale Amount</small><strong id="mcSales">₹0.00</strong></div>
+         <div class="kpi glass"><small>Cash Received</small><strong id="mcCash">₹0.00</strong></div>
+         <div class="kpi glass"><small>Online Received</small><strong id="mcOnline">₹0.00</strong></div>
+         <div class="kpi glass"><small>Sale − Cash/Online Gap</small><strong id="mcGap">₹0.00</strong></div>
+         <div class="kpi glass"><small>Estimated Gross Profit</small><strong id="mcGross">₹0.00</strong></div>
+         <div class="kpi glass"><small>Total Expenses</small><strong id="mcExpenses">₹0.00</strong></div>
+         <div class="kpi glass"><small>Estimated Net Profit</small><strong id="mcNet">₹0.00</strong></div>
+        </div>
+        <div class="table-wrap" style="margin-top:14px"><table><thead><tr><th>Reconciliation Check</th><th>Amount</th><th>Meaning</th></tr></thead><tbody id="fl2MonthCloseChecks"><tr><td colspan="3" class="empty">Generate report to see whether sale collections match.</td></tr></tbody></table></div>
+        <div class="status">Calculation notes: Invoice wholesale/TCS totals are taken from saved invoice headers. Manual purchase entries without a matching invoice and non-billed sales are estimated using current saved product rates. Cash/Online uses Night Cash Received, with Daily Counter fallback only for dates without Night Cash rows. Rokad is shown separately and excluded from the sale-vs-receipt gap to avoid treating carried cash as today's collection. Profit is an estimate, not audited accounts.</div>
+       </div>
        <div class="section-head"><div><h3>Financial Performance Snapshot</h3><p>Selected period totals · all amounts in INR</p></div></div>
        <div class="kpis" style="margin-top:14px">
         <div class="kpi glass"><small>Inventory Purchase Qty</small><strong id="frPurchaseQty">0</strong></div>
@@ -4086,6 +4108,79 @@
     }
     function fl2MonthKey(date){return String(date||"").slice(0,7)}
     function fl2MonthLabel(key){const [y,m]=key.split("-").map(Number);return new Date(y,m-1,1).toLocaleDateString("en-IN",{month:"short",year:"numeric"})}
+    async function loadFl2MonthClose(button){
+     if(!db||!user){setMsg("fl2MonthCloseStatus","Admin login required.");return;}
+     const month=$("fl2MonthClose")?.value;
+     if(!month||!/^\\d{4}-\\d{2}$/.test(month)){setMsg("fl2MonthCloseStatus","Valid month select karein.");return;}
+     const [year,mm]=month.split("-").map(Number),from=month+"-01",to=new Date(year,mm,0).toISOString().slice(0,10);
+     const btn=button||document.querySelector('button[onclick="loadFl2MonthClose(this)"]');
+     if(btn){btn.disabled=true;btn.textContent="Generating…";}
+     setMsg("fl2MonthCloseStatus",`Loading ${fl2MonthLabel(month)} invoices, sales, cash aur expenses…`);
+     try{
+      const [invoiceRows,movements,expenseRows,nightRows,counterRows,dailyCashRows,saleHeaders]=await Promise.all([
+       fetchAllInventoryRows(()=>db.from("purchase_invoices").select("id,category,invoice_date,wholesale_amount,tcs_amount,total_amount_to_pay,mrp_total").eq("user_id",user.id).gte("invoice_date",from).lte("invoice_date",to).order("invoice_date")),
+       fetchAllInventoryRows(()=>db.from("inventory_register_entries").select("product_id,entry_date,purchase_qty,sale_qty").eq("user_id",user.id).gte("entry_date",from).lte("entry_date",to).order("entry_date")),
+       fetchAllInventoryRows(()=>db.from("daily_expenses").select("expense_date,amount,category").eq("user_id",user.id).gte("expense_date",from).lte("expense_date",to).order("expense_date")),
+       fetchAllInventoryRows(()=>db.from("night_cash_received").select("record_date,category,cash_received,online_received,rokad_received").eq("user_id",user.id).gte("record_date",from).lte("record_date",to).order("record_date")),
+       fetchAllInventoryRows(()=>db.from("inventory_day_summary").select("record_date,category,cash_received,online_received").eq("user_id",user.id).gte("record_date",from).lte("record_date",to).order("record_date")),
+       fetchAllInventoryRows(()=>db.from("daily_cash").select("record_date,credit_rokad").eq("user_id",user.id).gte("record_date",from).lte("record_date",to)),
+       fetchAllInventoryRows(()=>db.from("sales").select("id,sale_date,category").eq("user_id",user.id).gte("sale_date",from).lte("sale_date",to).order("sale_date"))
+      ]);
+      const invoiceIds=invoiceRows.map(x=>x.id),saleIds=saleHeaders.map(x=>x.id);
+      const [purchaseItems,saleItems]=await Promise.all([
+       invoiceIds.length?fetchInventoryItems("purchase_items","invoice_id,product_id,quantity","invoice_id",invoiceIds):[],
+       saleIds.length?fetchInventoryItems("sale_items","sale_id,product_id,quantity,sale_rate","sale_id",saleIds):[]
+      ]);
+      const ids=[...new Set([...movements.map(x=>String(x.product_id)),...purchaseItems.map(x=>String(x.product_id)),...saleItems.map(x=>String(x.product_id))])];
+      const productMap=new Map(products.map(p=>[String(p.id),p]));
+      const missing=ids.filter(id=>!productMap.has(id));
+      for(let i=0;i<missing.length;i+=300){
+       const batch=missing.slice(i,i+300),r=await fetchAllInventoryRows(()=>db.from("inventory_products").select("id,category,brand_name,size,mrp,wholesale_price").eq("user_id",user.id).in("id",batch));
+       r.forEach(p=>productMap.set(String(p.id),p));
+      }
+      const key=(date,id)=>String(date)+"|"+String(id),invQty=new Map(),billQty=new Map(),billSales=new Map();
+      const invoiceById=new Map(invoiceRows.map(x=>[String(x.id),x]));
+      const invoiceItemByDateProduct=new Map();
+      for(const x of purchaseItems){const inv=invoiceById.get(String(x.invoice_id));if(!inv)continue;const k=key(inv.invoice_date,x.product_id);invoiceItemByDateProduct.set(k,(invoiceItemByDateProduct.get(k)||0)+num(x.quantity));}
+      const saleById=new Map(saleHeaders.map(x=>[String(x.id),x]));
+      let actualBilledSales=0,billedCogs=0;
+      for(const x of saleItems){const sale=saleById.get(String(x.sale_id));if(!sale)continue;const k=key(sale.sale_date,x.product_id);billQty.set(k,(billQty.get(k)||0)+num(x.quantity));const amount=num(x.quantity)*num(x.sale_rate);billSales.set(k,(billSales.get(k)||0)+amount);actualBilledSales+=amount;billedCogs+=num(x.quantity)*num(productMap.get(String(x.product_id))?.wholesale_price);}
+      let manualPurchaseCost=0,manualPurchaseTcs=0,manualPurchaseQty=0,unbilledSaleAmount=0,unbilledSaleQty=0,unbilledCogs=0;
+      for(const m of movements){
+       const id=String(m.product_id),p=productMap.get(id);if(!p)continue;
+       const purchase=num(m.purchase_qty),sale=num(m.sale_qty),invoiceQty=invoiceItemByDateProduct.get(key(m.entry_date,id))||0,billedQtyForDay=billQty.get(key(m.entry_date,id))||0;
+       const manualQty=Math.max(0,purchase-invoiceQty),looseSaleQty=Math.max(0,sale-billedQtyForDay),wh=num(p.wholesale_price),mrp=num(p.mrp);
+       manualPurchaseQty+=manualQty;manualPurchaseCost+=manualQty*wh;manualPurchaseTcs+=manualQty*wh*.02;
+       unbilledSaleQty+=looseSaleQty;unbilledSaleAmount+=looseSaleQty*mrp;unbilledCogs+=looseSaleQty*wh;
+      }
+      const invoiceWholesale=invoiceRows.reduce((a,x)=>a+num(x.wholesale_amount),0),invoiceTcs=invoiceRows.reduce((a,x)=>a+num(x.tcs_amount),0),invoiceOutlay=invoiceRows.reduce((a,x)=>a+num(x.total_amount_to_pay),0);
+      const purchaseWholesale=invoiceWholesale+manualPurchaseCost,purchaseTcs=invoiceTcs+manualPurchaseTcs,purchaseOutlay=invoiceOutlay+manualPurchaseCost+manualPurchaseTcs;
+      const saleAmount=actualBilledSales+unbilledSaleAmount,cogs=billedCogs+unbilledCogs,gross=saleAmount-cogs;
+      const expenses=expenseRows.reduce((a,x)=>a+num(x.amount),0),net=gross-expenses;
+      const nightDates=new Set(nightRows.map(x=>String(x.record_date))),cashByDate=new Map(),counterByDate=new Map(),rokadByDate=new Map(dailyCashRows.map(x=>[String(x.record_date),num(x.credit_rokad)]));
+      for(const x of nightRows){const d=String(x.record_date),v=cashByDate.get(d)||{cash:0,online:0,rokad:0};v.cash+=num(x.cash_received);v.online+=num(x.online_received);v.rokad+=num(x.rokad_received);cashByDate.set(d,v);}
+      for(const x of counterRows){const d=String(x.record_date),v=counterByDate.get(d)||{cash:0,online:0};v.cash+=num(x.cash_received);v.online+=num(x.online_received);counterByDate.set(d,v);}
+      let cash=0,online=0,rokad=0;
+      const allCashDates=new Set([...nightDates,...counterByDate.keys(),...rokadByDate.keys()]);
+      for(const d of allCashDates){if(nightDates.has(d)){const v=cashByDate.get(d)||{};cash+=num(v.cash);online+=num(v.online);rokad+=num(v.rokad);}else{const v=counterByDate.get(d)||{};cash+=num(v.cash);online+=num(v.online);rokad+=num(rokadByDate.get(d));}}
+      const gap=saleAmount-cash-online,received=cash+online,netAfterCollection=received-expenses;
+      const vals={mcPurchase:money(purchaseWholesale),mcTcs:money(purchaseTcs),mcOutlay:money(purchaseOutlay),mcSales:money(saleAmount),mcCash:money(cash),mcOnline:money(online),mcGap:money(gap),mcGross:money(gross),mcExpenses:money(expenses),mcNet:money(net)};
+      Object.entries(vals).forEach(([id,value])=>{if($(id))$(id).textContent=value;});
+      const gapLabel=gap>0.01?"Collection shortfall":gap<-.01?"Extra collection / advance":"Matched";
+      $("fl2MonthCloseChecks").innerHTML=[
+       ["Total sale",money(saleAmount),"Billed sale amount + non-billed inventory sale estimate"],
+       ["Cash + Online received",money(received),"Night Cash Received; fallback counter on dates without Night Cash"],
+       [gapLabel,money(Math.abs(gap)),gap>0.01?"Itni sale ke mukable collection kam record hui hai.":gap<-.01?"Collections sale se zyada hain; advance/old balance verify karein.":"Sale aur recorded collection match karte hain."],
+       ["Rokad received (separate)",money(rokad),"Carried/rokad amount, sale collection gap mein include nahi kiya"],
+       ["Purchase TCS",money(purchaseTcs),"Invoice TCS + estimated 2% TCS on manual purchase"],
+       ["Purchase total outlay",money(purchaseOutlay),"Wholesale + TCS"],
+       ["Estimated net profit",money(net),"Sale − estimated cost of sold stock − recorded expenses"]
+      ].map(x=>`<tr><td><b>${safe(x[0])}</b></td><td>${x[1]}</td><td>${safe(x[2])}</td></tr>`).join("");
+      setMsg("fl2MonthCloseStatus",`${fl2MonthLabel(month)} report ready. ${invoiceRows.length} invoices, ${movements.length} inventory movement rows, ${saleHeaders.length} sale bills, ${expenseRows.length} expenses checked. Invoice TCS is exact from saved invoices; manual entries and unbilled sale values are estimated at current saved rates. Cash + Online collection gap excludes Rokad.`);
+     }catch(e){setMsg("fl2MonthCloseStatus","Month-end report error: "+(e.message||String(e)));console.error(e);}
+     finally{if(btn){btn.disabled=false;btn.textContent="↻ Generate Month-End Report";}}
+    }
+
     async function loadFl2Reconciliation(){
      if(!db||!user)return;
      const from=$("fl2ReconFrom").value,to=$("fl2ReconTo").value,category=$("fl2ReconCategory").value;
