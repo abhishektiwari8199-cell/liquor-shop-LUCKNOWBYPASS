@@ -4846,23 +4846,85 @@
      if(!window.jspdf?.jsPDF){alert("PDF library load nahi hui. Internet connection check karein.");return;}
      const {jsPDF}=window.jspdf,doc=new jsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true});
      await applyOfficePdfStyle(doc,"Monthly Detailed Sale Report");
-     const left=10;let y=16;const pageH=210;
-     const ensure=height=>{if(y+height>pageH-12){doc.addPage();y=14;}};
-     const line=(values,widths)=>{ensure(7);let x=left;values.forEach((v,i)=>{doc.text(String(v??""),x,y,{maxWidth:widths[i]||40});x+=widths[i]||40;});y+=6;};
-     doc.setFont("helvetica","bold");doc.setFontSize(15);doc.text("ABHISHEK COMPOSITE - MONTHLY SALE REPORT",left,y);y+=8;
-     doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text("Period: "+d.from+" to "+d.to,left,y);y+=9;
-     doc.setFont("helvetica","bold");doc.setFontSize(11);doc.text("SUMMARY",left,y);y+=7;doc.setFont("helvetica","normal");doc.setFontSize(9);
-     line(["Total Qty: "+d.totalQty,"Total Sale: "+officePdfNumber(d.totalSale),"Profit Before Expenses: "+officePdfNumber(d.totalProfit),"Expenses: "+officePdfNumber(d.totalExpenses)],[60,65,75,55]);
-     y+=3;doc.setFont("helvetica","bold");doc.text("DEPARTMENT SUMMARY",left,y);y+=7;
-     line(["Department","Qty","Sale Amount","Profit Before Expenses"],[60,45,65,75]);
-     doc.setFont("helvetica","normal");for(const c of ["liquor","beer"]){const v=d.dept[c];line([c.toUpperCase(),v.qty,officePdfNumber(v.sale),officePdfNumber(v.profit)],[60,45,65,75]);}
-     y+=3;doc.setFont("helvetica","bold");doc.text("DATE-WISE DETAILS",left,y);y+=7;
-     line(["Date","Liquor Qty","Liquor Sale","Beer Qty","Beer Sale","Total Qty","Total Sale","Profit","Expenses"],[25,24,34,22,32,23,34,30,27]);
-     doc.setFont("helvetica","normal");for(const x of d.days){line([x.date,x.liquorQty,officePdfNumber([...x.products.values()].filter(p=>String(p.category).toLowerCase()==="liquor").reduce((a,p)=>a+num(p.amount),0)),x.beerQty,officePdfNumber([...x.products.values()].filter(p=>String(p.category).toLowerCase()==="beer").reduce((a,p)=>a+num(p.amount),0)),x.totalQty,officePdfNumber(x.saleAmount),officePdfNumber(x.profit),officePdfNumber(x.expenses)],[25,24,34,22,32,23,34,30,27]);}
-     y+=3;ensure(12);doc.setFont("helvetica","bold");doc.text("BRAND & SIZE-WISE DETAILS",left,y);y+=7;
-     line(["Department","Brand","Size","Qty","Sale Amount","Profit Before Expenses"],[28,85,25,25,45,55]);
-     doc.setFont("helvetica","normal");for(const x of d.brands){line([x.category.toUpperCase(),x.brand,x.size,x.qty,officePdfNumber(x.sale),officePdfNumber(x.profit)],[28,85,25,25,45,55]);}
-     doc.save("Monthly-Sale-Report-"+d.month+".pdf");
+     const T=OFFICE_PDF_THEME,W=297,H=210,M=10,TW=W-2*M;
+     const fmt=v=>officePdfNumber(v),qty=v=>num(v).toLocaleString("en-IN",{maximumFractionDigits:2});
+     let y=0,pageNo=0;
+     const pageHeader=()=>{
+      pageNo++;doc.setFillColor(...T.navy);doc.rect(0,0,W,27,"F");
+      doc.setFillColor(...T.yellow);doc.rect(0,27,W,2,"F");
+      doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(14);
+      doc.text("ABHISHEK COMPOSITE",M,10);
+      doc.setFont("helvetica","normal");doc.setFontSize(8);
+      doc.text("MONTHLY SALES PERFORMANCE REPORT",M,17);
+      doc.text("PERIOD  "+d.from+"  TO  "+d.to,W-M,17,{align:"right"});
+      doc.setFontSize(7);doc.setTextColor(224,234,246);
+      doc.text("Liquor & Beer · Detailed business summary",M,23);
+      doc.setTextColor(...T.muted);doc.text("ABHISHEK COMPOSITE  |  CONFIDENTIAL BUSINESS REPORT",M,H-5);
+      doc.text("Page "+pageNo,W-M,H-5,{align:"right"});
+      y=35;
+     };
+     const newPage=()=>{doc.addPage();pageHeader();};
+     const ensure=height=>{if(y+height>H-13)newPage();};
+     const section=(title)=>{
+      ensure(12);doc.setFillColor(...T.blue);doc.roundedRect(M,y,TW,7,1,1,"F");
+      doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(255,255,255);
+      doc.text(title.toUpperCase(),M+3,y+4.8);y+=10;
+     };
+     const card=(x,w,label,value)=>{
+      doc.setFillColor(...T.paper);doc.setDrawColor(...T.line);doc.roundedRect(x,y,w,17,1.5,1.5,"FD");
+      doc.setFillColor(...T.yellow);doc.roundedRect(x,y,2,17,.7,.7,"F");
+      doc.setFont("helvetica","bold");doc.setFontSize(6.5);doc.setTextColor(...T.muted);doc.text(label.toUpperCase(),x+5,y+5.5);
+      doc.setFontSize(10);doc.setTextColor(...T.navy);doc.text(String(value),x+5,y+12.5,{maxWidth:w-8});
+     };
+     const table=(headers,rows,widths,opts={})=>{
+      const font=opts.font||7,aligns=opts.aligns||[];
+      const drawHead=()=>{
+       ensure(10);doc.setFillColor(...T.blueLight);doc.rect(M,y,TW,8,"F");
+       doc.setFont("helvetica","bold");doc.setFontSize(font);doc.setTextColor(255,255,255);
+       let x=M;headers.forEach((h,i)=>{doc.text(String(h),x+2,y+5.2,{maxWidth:widths[i]-4});x+=widths[i];});y+=8;
+      };
+      drawHead();
+      rows.forEach((row,index)=>{
+       doc.setFont("helvetica","normal");doc.setFontSize(font);
+       const wrapped=row.map((v,i)=>doc.splitTextToSize(String(v??""),Math.max(8,widths[i]-4)));
+       const maxLines=Math.max(1,...wrapped.map(a=>a.length)),rh=Math.max(6,maxLines*(font*.52)+3);
+       if(y+rh>H-13){newPage();drawHead();}
+       if(index%2===0){doc.setFillColor(...T.pale);doc.rect(M,y,TW,rh,"F");}
+       doc.setDrawColor(...T.line);doc.setLineWidth(.12);doc.line(M,y+rh,M+TW,y+rh);
+       let x=M;wrapped.forEach((lines,i)=>{
+        doc.setTextColor(...T.ink);
+        const optsText={maxWidth:widths[i]-4};
+        if(aligns[i]==="right")doc.text(lines,x+widths[i]-2,y+2.5,{...optsText,align:"right"});
+        else if(aligns[i]==="center")doc.text(lines,x+widths[i]/2,y+2.5,{...optsText,align:"center"});
+        else doc.text(lines,x+2,y+2.5,optsText);
+        x+=widths[i];
+       });
+       y+=rh;
+      });
+      y+=3;
+     };
+     pageHeader();
+     doc.setFont("helvetica","bold");doc.setFontSize(13);doc.setTextColor(...T.navy);
+     doc.text("Monthly Sales Overview",M,y);y+=7;
+     const gap=3,cw=(TW-gap*3)/4;
+     card(M,cw,"Total sale",fmt(d.totalSale));card(M+(cw+gap),cw,"Total quantity",qty(d.totalQty));
+     card(M+2*(cw+gap),cw,"Profit before expenses",fmt(d.totalProfit));card(M+3*(cw+gap),cw,"Expenses",fmt(d.totalExpenses));y+=22;
+     section("Department performance");
+     table(["Department","Total Qty","Sale Amount","Profit Before Expenses"],["liquor","beer"].map(c=>[c.toUpperCase(),qty(d.dept[c].qty),fmt(d.dept[c].sale),fmt(d.dept[c].profit)]),[65,48,76,88],{font:8,aligns:["left","right","right","right"]});
+     section("Date-wise daily sales");
+     const dateRows=d.days.map(x=>[
+      x.date,qty(x.liquorQty),fmt([...x.products.values()].filter(p=>String(p.category).toLowerCase()==="liquor").reduce((a,p)=>a+num(p.amount),0)),
+      qty(x.beerQty),fmt([...x.products.values()].filter(p=>String(p.category).toLowerCase()==="beer").reduce((a,p)=>a+num(p.amount),0)),
+      qty(x.totalQty),fmt(x.saleAmount),fmt(x.profit),fmt(x.expenses)
+     ]);
+     table(["Date","Liquor Qty","Liquor Sale","Beer Qty","Beer Sale","Total Qty","Total Sale","Profit","Expenses"],dateRows,[25,25,34,23,32,25,36,36,31],{font:6.4,aligns:["left","right","right","right","right","right","right","right","right"]});
+     section("Brand & size-wise sale details");
+     const brandRows=d.brands.map(x=>[x.category.toUpperCase(),x.brand,x.size,qty(x.qty),fmt(x.sale),fmt(x.profit)]);
+     table(["Department","Brand Name","Pack Size","Total Qty","Sale Amount","Profit Before Expenses"],brandRows,[29,91,28,29,48,42],{font:7,aligns:["left","left","center","right","right","right"]});
+     ensure(18);doc.setFillColor(255,247,218);doc.roundedRect(M,y,TW,13,1.5,1.5,"F");
+     doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(...T.navy);
+     doc.text("MONTH TOTAL  ·  SALE  "+fmt(d.totalSale)+"  ·  QTY  "+qty(d.totalQty)+"  ·  PROFIT BEFORE EXPENSES  "+fmt(d.totalProfit),M+4,y+8);
+     doc.save("Abhishek-Composite-Monthly-Sale-Report-"+d.month+".pdf");
     }
 
     function closeSaleDaySummary(){$("saleDaySummaryPanel").style.display="none"}
