@@ -4209,7 +4209,6 @@
       const invoiceWholesale=invoiceRows.reduce((a,x)=>a+num(x.wholesale_amount),0),invoiceTcs=invoiceRows.reduce((a,x)=>a+num(x.tcs_amount),0),invoiceOutlay=invoiceRows.reduce((a,x)=>a+num(x.total_amount_to_pay),0);
       const deptTotals={liquor:{count:0,wholesale:0,tcs:0,total:0,mrp:0},beer:{count:0,wholesale:0,tcs:0,total:0,mrp:0}};
       for(const inv of invoiceRows){const cat=String(inv.category||"").toLowerCase();if(!deptTotals[cat])continue;const d=deptTotals[cat];d.count++;d.wholesale+=num(inv.wholesale_amount);d.tcs+=num(inv.tcs_amount);d.total+=num(inv.total_amount_to_pay);d.mrp+=num(inv.mrp_total);}
-      window.fl2MonthCloseData={month,from,to,invoiceRows,deptTotals,purchaseWholesale, purchaseTcs,purchaseOutlay,saleAmount:0,cash:0,online:0,expenses:0,gross:0};
       $("fl2MonthDeptRows").innerHTML=["liquor","beer"].map(cat=>{const d=deptTotals[cat];return `<tr><td><b>${cat==="liquor"?"LIQUOR":"BEER"}</b></td><td>${d.count}</td><td>${money(d.wholesale)}</td><td>${money(d.tcs)}</td><td>${money(d.total)}</td><td>${money(d.mrp)}</td></tr>`}).join("");
       const {data:statementRows,error:statementError}=await db.from("purchase_statement_reconciliation").select("category,statement_amount").eq("user_id",user.id).eq("report_month",from);
       if(statementError)throw statementError;
@@ -4218,6 +4217,7 @@
       $("fl2StmtBeer").value=statementMap.has("beer")?statementMap.get("beer"):"";
       renderFl2StatementDiff();
       const purchaseWholesale=invoiceWholesale+manualPurchaseCost,purchaseTcs=invoiceTcs+manualPurchaseTcs,purchaseOutlay=invoiceOutlay+manualPurchaseCost+manualPurchaseTcs;
+      window.fl2MonthCloseData={month,from,to,invoiceRows,deptTotals,purchaseWholesale,purchaseTcs,purchaseOutlay,saleAmount:0,cash:0,online:0,expenses:0,gross:0};
       const saleAmount=actualBilledSales+unbilledSaleAmount,cogs=billedCogs+unbilledCogs,gross=saleAmount-cogs;
       const expenses=expenseRows.reduce((a,x)=>a+num(x.amount),0),net=gross;
       const nightDates=new Set(nightRows.map(x=>String(x.record_date))),cashByDate=new Map(),counterByDate=new Map(),rokadByDate=new Map(dailyCashRows.map(x=>[String(x.record_date),num(x.credit_rokad)]));
