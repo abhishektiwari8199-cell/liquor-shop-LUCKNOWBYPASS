@@ -4111,14 +4111,14 @@
     async function loadFl2MonthClose(button){
      if(!db||!user){setMsg("fl2MonthCloseStatus","Admin login required.");return;}
      const month=$("fl2MonthClose")?.value;
-     if(!month||!/^\\d{4}-\\d{2}$/.test(month)){setMsg("fl2MonthCloseStatus","Valid month select karein.");return;}
-     const [year,mm]=month.split("-").map(Number),from=month+"-01",to=new Date(year,mm,0).toISOString().slice(0,10);
+     if(!month||!/^[0-9]{4}-[0-9]{2}$/.test(month)){setMsg("fl2MonthCloseStatus","Valid month select karein.");return;}
+     const [year,mm]=month.split("-").map(Number),from=month+"-01",to=month+"-"+String(new Date(year,mm,0).getDate()).padStart(2,"0");
      const btn=button||document.querySelector('button[onclick="loadFl2MonthClose(this)"]');
      if(btn){btn.disabled=true;btn.textContent="Generating…";}
      setMsg("fl2MonthCloseStatus",`Loading ${fl2MonthLabel(month)} invoices, sales, cash aur expenses…`);
      try{
       const [invoiceRows,movements,expenseRows,nightRows,counterRows,dailyCashRows,saleHeaders]=await Promise.all([
-       fetchAllInventoryRows(()=>db.from("purchase_invoices").select("id,category,invoice_date,wholesale_amount,tcs_amount,total_amount_to_pay,mrp_total").eq("user_id",user.id).gte("invoice_date",from).lte("invoice_date",to).order("invoice_date")),
+       fetchAllInventoryRows(()=>db.from("purchase_invoices").select("id,category,invoice_date,receiving_date,wholesale_amount,tcs_amount,total_amount_to_pay,mrp_total").eq("user_id",user.id).gte("invoice_date",from).lte("invoice_date",to).order("invoice_date")),
        fetchAllInventoryRows(()=>db.from("inventory_register_entries").select("product_id,entry_date,purchase_qty,sale_qty").eq("user_id",user.id).gte("entry_date",from).lte("entry_date",to).order("entry_date")),
        fetchAllInventoryRows(()=>db.from("daily_expenses").select("expense_date,amount,category").eq("user_id",user.id).gte("expense_date",from).lte("expense_date",to).order("expense_date")),
        fetchAllInventoryRows(()=>db.from("night_cash_received").select("record_date,category,cash_received,online_received,rokad_received").eq("user_id",user.id).gte("record_date",from).lte("record_date",to).order("record_date")),
@@ -4141,7 +4141,7 @@
       const key=(date,id)=>String(date)+"|"+String(id),invQty=new Map(),billQty=new Map(),billSales=new Map();
       const invoiceById=new Map(invoiceRows.map(x=>[String(x.id),x]));
       const invoiceItemByDateProduct=new Map();
-      for(const x of purchaseItems){const inv=invoiceById.get(String(x.invoice_id));if(!inv)continue;const k=key(inv.invoice_date,x.product_id);invoiceItemByDateProduct.set(k,(invoiceItemByDateProduct.get(k)||0)+num(x.quantity));}
+      for(const x of purchaseItems){const inv=invoiceById.get(String(x.invoice_id));if(!inv)continue;const receivedDate=String(inv.receiving_date||inv.invoice_date);const k=key(receivedDate,x.product_id);invoiceItemByDateProduct.set(k,(invoiceItemByDateProduct.get(k)||0)+num(x.quantity));}
       const saleById=new Map(saleHeaders.map(x=>[String(x.id),x]));
       let actualBilledSales=0,billedCogs=0;
       for(const x of saleItems){const sale=saleById.get(String(x.sale_id));if(!sale)continue;const k=key(sale.sale_date,x.product_id);billQty.set(k,(billQty.get(k)||0)+num(x.quantity));const amount=num(x.quantity)*num(x.sale_rate);billSales.set(k,(billSales.get(k)||0)+amount);actualBilledSales+=amount;billedCogs+=num(x.quantity)*num(productMap.get(String(x.product_id))?.wholesale_price);}
