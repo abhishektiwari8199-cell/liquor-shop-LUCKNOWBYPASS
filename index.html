@@ -902,25 +902,31 @@
        </div>
        <div class="panel" style="margin:12px 0;padding:14px;border:1px solid #f5c54255;background:linear-gradient(110deg,#123456aa,#0b2039aa)">
         <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));align-items:end">
-         <label>Report Period<select id="fl2MonthlyPlRange" onchange="toggleFl2MonthlyPlCustom()"><option value="today">Today</option><option value="7days">Last 7 Days</option><option value="month" selected>This Month</option><option value="year">This Year</option><option value="custom">Custom Date</option></select></label>
-         <label id="fl2MonthlyPlFromWrap" style="display:none">From Date<input type="date" id="fl2MonthlyPlFrom"></label>
-         <label id="fl2MonthlyPlToWrap" style="display:none">To Date<input type="date" id="fl2MonthlyPlTo"></label>
-         <label>Beer FL2 Purchase Value (₹)<input type="number" id="fl2MonthlyPlBeerPurchase" min="0" step="0.01" inputmode="decimal" placeholder="Enter total Beer purchase" oninput="fl2MonthlyPlManualChanged()"></label>
-         <label>Liquor FL2 Purchase Value (₹)<input type="number" id="fl2MonthlyPlLiquorPurchase" min="0" step="0.01" inputmode="decimal" placeholder="Enter total Liquor purchase" oninput="fl2MonthlyPlManualChanged()"></label>
-         <div style="align-self:end"><button class="btn full" id="fl2MonthlyPlGenerate" type="button" onclick="generateFl2MonthlyPlReport(this)">Generate Report</button></div>
+         <label>Report Period<select id="fl2MonthlyPlRange" onchange="onFl2MonthlyPlPeriodChange()"><option value="today">Today</option><option value="7days">Last 7 Days</option><option value="month" selected>This Month</option><option value="year">This Year</option><option value="custom">Custom Date</option></select></label>
+         <label id="fl2MonthlyPlFromWrap" style="display:none">From Date<input type="date" id="fl2MonthlyPlFrom" onchange="onFl2MonthlyPlPeriodChange()"></label>
+         <label id="fl2MonthlyPlToWrap" style="display:none">To Date<input type="date" id="fl2MonthlyPlTo" onchange="onFl2MonthlyPlPeriodChange()"></label>
+         <div style="align-self:end"><button class="btn secondary full" id="fl2MonthlyPlGenerate" type="button" onclick="generateFl2MonthlyPlReport(this)">↻ Refresh Report</button></div>
         </div>
+        <div class="status" style="margin-top:10px">Period select karte hi saved invoice, MRP sale, Cash, Online, Rokad aur Expenses automatic fetch honge. Manual comparison neeche alag hai; automatic figures ko change nahi karega.</div>
        </div>
+       <div class="section-head" style="margin:18px 0 8px"><div><h3>Automatically Fetched Purchase &amp; Sales</h3><p>Selected period ke saved invoice register aur daily business records</p></div></div>
        <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));min-width:0">
-        <div class="kpi glass" style="min-width:0"><small>BEER FL2 PURCHASE</small><strong id="fl2PlBeerPurchaseValue" style="overflow-wrap:anywhere">₹0.00</strong></div>
-        <div class="kpi glass" style="min-width:0"><small>LIQUOR FL2 PURCHASE</small><strong id="fl2PlLiquorPurchaseValue" style="overflow-wrap:anywhere">₹0.00</strong></div>
-        <div class="kpi glass" style="min-width:0"><small>BEER MRP SALE</small><strong id="fl2PlBeerSale" style="overflow-wrap:anywhere">₹0.00</strong></div>
-        <div class="kpi glass" style="min-width:0"><small>LIQUOR MRP SALE</small><strong id="fl2PlLiquorSale" style="overflow-wrap:anywhere">₹0.00</strong></div>
-        <div class="kpi glass" style="min-width:0"><small>CASH RECEIVED</small><strong id="fl2PlCash" style="overflow-wrap:anywhere">₹0.00</strong></div>
-        <div class="kpi glass" style="min-width:0"><small>ONLINE RECEIVED</small><strong id="fl2PlOnline" style="overflow-wrap:anywhere">₹0.00</strong></div>
-        <div class="kpi glass" style="min-width:0"><small>ROKAD RECEIVED</small><strong id="fl2PlRokad" style="overflow-wrap:anywhere">₹0.00</strong></div>
-        <div class="kpi glass" style="min-width:0"><small>EXPENSES</small><strong id="fl2PlExpenses" style="overflow-wrap:anywhere">₹0.00</strong></div>
-        <div class="kpi glass" style="min-width:0;border:1px solid #f5c54288"><small>TOTAL RECEIVED (CASH + ONLINE + ROKAD + EXPENSES)</small><strong id="fl2PlTotalReceived" style="overflow-wrap:anywhere">₹0.00</strong></div>
-        <div class="kpi glass" style="min-width:0"><small>TOTAL MRP SALE</small><strong id="fl2PlTotalSale" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass"><small>BEER WHOLESALE</small><strong id="fl2PlBeerWholesale" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass"><small>BEER TCS</small><strong id="fl2PlBeerTcs" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass" style="border:1px solid #f5c54255"><small>BEER TOTAL PAYABLE</small><strong id="fl2PlBeerPurchaseValue" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass"><small>LIQUOR WHOLESALE</small><strong id="fl2PlLiquorWholesale" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass"><small>LIQUOR TCS</small><strong id="fl2PlLiquorTcs" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass" style="border:1px solid #f5c54255"><small>LIQUOR TOTAL PAYABLE</small><strong id="fl2PlLiquorPurchaseValue" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass"><small>BEER INVOICE MRP TOTAL</small><strong id="fl2PlBeerInvoiceMrp" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass"><small>LIQUOR INVOICE MRP TOTAL</small><strong id="fl2PlLiquorInvoiceMrp" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass"><small>BEER MRP SALE</small><strong id="fl2PlBeerSale" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass"><small>LIQUOR MRP SALE</small><strong id="fl2PlLiquorSale" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass"><small>CASH RECEIVED</small><strong id="fl2PlCash" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass"><small>ONLINE RECEIVED</small><strong id="fl2PlOnline" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass"><small>ROKAD RECEIVED</small><strong id="fl2PlRokad" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass"><small>EXPENSES</small><strong id="fl2PlExpenses" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass" style="border:1px solid #f5c54288"><small>TOTAL RECEIVED (CASH + ONLINE + ROKAD + EXPENSES)</small><strong id="fl2PlTotalReceived" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass"><small>TOTAL MRP SALE</small><strong id="fl2PlTotalSale" style="overflow-wrap:anywhere">₹0.00</strong></div>
        </div>
        <div class="section-head" style="margin:18px 0 8px;align-items:center">
         <div><h3>Report Details</h3><p id="fl2MonthlyPlPeriodLabel">Select a period and generate the report.</p></div>
@@ -944,6 +950,20 @@
         <label>Per bottle wholesale price (₹)<input type="number" id="fl2Wholesale" min="0" step="0.01" placeholder="0.00"></label>
         <label>Per bottle MRP (₹)<input type="number" id="fl2Mrp" min="0" step="0.01" placeholder="0.00"></label>
         <label>Invoice line total (₹)<input type="text" id="fl2LineTotal" readonly value="₹0.00"></label>
+       </div>
+       <div class="panel glass" style="margin-top:18px;padding:16px;border:1px solid #f5c54266">
+        <span class="tag">MANUAL CHECK — SEPARATE FROM AUTO REPORT</span>
+        <h3 style="margin:10px 0 5px">Manual Purchase Entry &amp; Difference</h3>
+        <p class="muted" style="margin:0 0 14px">Yahan Beer aur Liquor ki apni manual total payable entry likhein. Difference = Manual Entry − Auto-fetched Invoice Total Payable. Iska upar ke automatic figures, inventory ya existing calculations par koi effect nahi hoga.</p>
+        <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));align-items:end">
+         <label>Manual Beer Purchase Total (₹)<input type="number" id="fl2MonthlyPlBeerPurchase" min="0" step="0.01" inputmode="decimal" placeholder="Enter manual Beer total" oninput="fl2MonthlyPlManualChanged()"></label>
+         <label>Manual Liquor Purchase Total (₹)<input type="number" id="fl2MonthlyPlLiquorPurchase" min="0" step="0.01" inputmode="decimal" placeholder="Enter manual Liquor total" oninput="fl2MonthlyPlManualChanged()"></label>
+        </div>
+        <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));margin-top:12px">
+         <div class="kpi glass"><small>BEER DIFFERENCE</small><strong id="fl2PlBeerDifference">—</strong></div>
+         <div class="kpi glass"><small>LIQUOR DIFFERENCE</small><strong id="fl2PlLiquorDifference">—</strong></div>
+         <div class="kpi glass"><small>NET DIFFERENCE</small><strong id="fl2PlNetDifference">—</strong></div>
+        </div>
        </div>
        <div class="panel" style="margin:12px 0;background:rgba(245,197,66,.08);border:1px solid rgba(245,197,66,.28)">
         <div class="toolbar"><div><b>📷 Excise Transport Pass QR</b><div class="muted" style="font-size:11px;margin-top:4px">Excise Transport Pass QR scan karein. Header, supplier, brand, size, cases, dispatched bottles aur wholesale rate fetch honge. Review ke baad ek click se purchase + stock receive hoga.</div></div><div><button class="btn" type="button" onclick="fl2StartExciseScanner()">Scan QR</button> <button class="btn secondary" type="button" onclick="fl2StopExciseScanner()">Stop</button></div></div>
@@ -4465,28 +4485,46 @@
      return {from,to:customTo};
     }
     function fl2MonthlyPlManualChanged(){
-     window.fl2MonthlyPlReportData=null;
-     $("fl2PlBeerPurchase").textContent=money(num($("fl2MonthlyPlBeerPurchase").value));
-     $("fl2PlLiquorPurchase").textContent=money(num($("fl2MonthlyPlLiquorPurchase").value));
-     $("fl2MonthlyPlPdfBtn").disabled=true;
-     setMsg("fl2MonthlyPlStatus","Manual purchase value change hui hai. Updated values ke saath report dobara Generate karein.");
+     const d=window.fl2MonthlyPlReportData;if(!d)return;
+     const beerRaw=$("fl2MonthlyPlBeerPurchase").value,liquorRaw=$("fl2MonthlyPlLiquorPurchase").value;
+     const beerEntered=beerRaw!==""?num(beerRaw):null,liquorEntered=liquorRaw!==""?num(liquorRaw):null;
+     const bd=beerEntered===null?null:beerEntered-d.purchase.beer.payable,ld=liquorEntered===null?null:liquorEntered-d.purchase.liquor.payable;
+     $("fl2PlBeerDifference").textContent=bd===null?"—":money(bd);
+     $("fl2PlLiquorDifference").textContent=ld===null?"—":money(ld);
+     $("fl2PlNetDifference").textContent=bd===null||ld===null?"—":money(bd+ld);
+     d.manual={beer:beerEntered,liquor:liquorEntered,beerDifference:bd,liquorDifference:ld,netDifference:bd===null||ld===null?null:bd+ld};
+     $("fl2MonthlyPlPdfBtn").disabled=false;
+    }
+    function onFl2MonthlyPlPeriodChange(){
+     toggleFl2MonthlyPlCustom();
+     if($("fl2MonthlyPlRange").value==="custom"){
+      const from=$("fl2MonthlyPlFrom").value,to=$("fl2MonthlyPlTo").value;
+      if(!from||!to||from>to)return;
+     }
+     generateFl2MonthlyPlReport();
     }
     async function generateFl2MonthlyPlReport(button){
      if(!db||!user){setMsg("fl2MonthlyPlStatus","Admin login required.");return;}
      const btn=button||$("fl2MonthlyPlGenerate");
      try{
       const {from,to}=getFl2MonthlyPlRange();
-      const beerPurchase=num($("fl2MonthlyPlBeerPurchase").value),liquorPurchase=num($("fl2MonthlyPlLiquorPurchase").value);
-      if(beerPurchase<0||liquorPurchase<0)throw new Error("Purchase amount zero ya usse zyada hona chahiye.");
       if(btn){btn.disabled=true;btn.textContent="Fetching…";}
-      setMsg("fl2MonthlyPlStatus",`Selected period ${from} to ${to}: automatic records fetch ho rahe hain…`);
-      const [movements,nightRows,counterRows,dailyCashRows,expenseRows]=await Promise.all([
+      setMsg("fl2MonthlyPlStatus",`Fetching saved invoices and daily records for ${from} to ${to}…`);
+      const [invoiceRows,movements,nightRows,counterRows,dailyCashRows,expenseRows]=await Promise.all([
+       fetchAllInventoryRows(()=>db.from("purchase_invoices").select("id,category,invoice_date,receiving_date,wholesale_amount,tcs_amount,total_amount_to_pay,fl2_recorded_payable_amount,mrp_total").eq("user_id",user.id).gte("invoice_date",from).lte("invoice_date",to).order("invoice_date")),
        fetchAllInventoryRows(()=>db.from("inventory_register_entries").select("product_id,entry_date,sale_qty").eq("user_id",user.id).gte("entry_date",from).lte("entry_date",to).order("entry_date")),
        fetchAllInventoryRows(()=>db.from("night_cash_received").select("record_date,category,cash_received,online_received,rokad_received").eq("user_id",user.id).gte("record_date",from).lte("record_date",to).order("record_date")),
        fetchAllInventoryRows(()=>db.from("inventory_day_summary").select("record_date,category,cash_received,online_received").eq("user_id",user.id).gte("record_date",from).lte("record_date",to).order("record_date")),
        fetchAllInventoryRows(()=>db.from("daily_cash").select("record_date,credit_rokad").eq("user_id",user.id).gte("record_date",from).lte("record_date",to)),
        fetchAllInventoryRows(()=>db.from("daily_expenses").select("expense_date,amount,category").eq("user_id",user.id).gte("expense_date",from).lte("expense_date",to).order("expense_date"))
       ]);
+      const purchase={beer:{wholesale:0,tcs:0,payable:0,mrp:0,count:0},liquor:{wholesale:0,tcs:0,payable:0,mrp:0,count:0}};
+      for(const inv of invoiceRows){
+       const cat=String(inv.category||"").toLowerCase();if(!purchase[cat])continue;
+       const wholesale=num(inv.wholesale_amount),tcs=inv.tcs_amount!=null?num(inv.tcs_amount):wholesale*.02;
+       const payable=inv.fl2_recorded_payable_amount!=null?num(inv.fl2_recorded_payable_amount):(inv.total_amount_to_pay!=null?num(inv.total_amount_to_pay):wholesale+tcs);
+       const p=purchase[cat];p.wholesale+=wholesale;p.tcs+=tcs;p.payable+=payable;p.mrp+=num(inv.mrp_total);p.count++;
+      }
       const ids=[...new Set(movements.map(x=>String(x.product_id)).filter(Boolean))],productMap=new Map(products.map(p=>[String(p.id),p]));
       const missing=ids.filter(id=>!productMap.has(id));
       for(let i=0;i<missing.length;i+=300){
@@ -4501,46 +4539,38 @@
        const q=num(row.sale_qty);qty[cat]+=q;sale[cat]+=q*num(p.mrp);
       }
       const nightDates=new Set(nightRows.map(x=>String(x.record_date))),cashByDate=new Map(),fallbackByDate=new Map();
-      for(const row of nightRows){
-       const d=String(row.record_date),v=cashByDate.get(d)||{cash:0,online:0,rokad:0};
-       v.cash+=num(row.cash_received);v.online+=num(row.online_received);v.rokad+=num(row.rokad_received);cashByDate.set(d,v);
-      }
-      for(const row of counterRows){
-       const d=String(row.record_date),v=fallbackByDate.get(d)||{cash:0,online:0};
-       v.cash+=num(row.cash_received);v.online+=num(row.online_received);fallbackByDate.set(d,v);
-      }
+      for(const row of nightRows){const d=String(row.record_date),v=cashByDate.get(d)||{cash:0,online:0,rokad:0};v.cash+=num(row.cash_received);v.online+=num(row.online_received);v.rokad+=num(row.rokad_received);cashByDate.set(d,v);}
+      for(const row of counterRows){const d=String(row.record_date),v=fallbackByDate.get(d)||{cash:0,online:0};v.cash+=num(row.cash_received);v.online+=num(row.online_received);fallbackByDate.set(d,v);}
       const dailyRokad=new Map(dailyCashRows.map(x=>[String(x.record_date),num(x.credit_rokad)]));
-      let cash=0,online=0,rokad=0;
-      const dates=new Set([...nightDates,...fallbackByDate.keys(),...dailyRokad.keys()]);
-      for(const d of dates){
-       if(nightDates.has(d)){const v=cashByDate.get(d)||{};cash+=num(v.cash);online+=num(v.online);rokad+=num(v.rokad);}
-       else{const v=fallbackByDate.get(d)||{};cash+=num(v.cash);online+=num(v.online);rokad+=num(dailyRokad.get(d));}
-      }
-      const expenses=expenseRows.reduce((sum,x)=>sum+num(x.amount),0);
-      const totalSale=sale.beer+sale.liquor,totalReceived=cash+online+rokad+expenses;
-      const data={from,to,beerPurchase,liquorPurchase,sale,qty,cash,online,rokad,expenses,totalSale,totalReceived,records:{movements:movements.length,night:nightRows.length,counters:counterRows.length,expenses:expenseRows.length}};
+      let cash=0,online=0,rokad=0;const dates=new Set([...nightDates,...fallbackByDate.keys(),...dailyRokad.keys()]);
+      for(const d of dates){if(nightDates.has(d)){const v=cashByDate.get(d)||{};cash+=num(v.cash);online+=num(v.online);rokad+=num(v.rokad);}else{const v=fallbackByDate.get(d)||{};cash+=num(v.cash);online+=num(v.online);rokad+=num(dailyRokad.get(d));}}
+      const expenses=expenseRows.reduce((sum,x)=>sum+num(x.amount),0),totalSale=sale.beer+sale.liquor,totalReceived=cash+online+rokad+expenses;
+      const data={from,to,purchase,sale,qty,cash,online,rokad,expenses,totalSale,totalReceived,records:{invoices:invoiceRows.length,movements:movements.length,night:nightRows.length,counters:counterRows.length,expenses:expenseRows.length},manual:{beer:null,liquor:null,beerDifference:null,liquorDifference:null,netDifference:null}};
       window.fl2MonthlyPlReportData=data;
-      const values={fl2PlBeerPurchaseValue:beerPurchase,fl2PlLiquorPurchaseValue:liquorPurchase,fl2PlBeerSale:sale.beer,fl2PlLiquorSale:sale.liquor,fl2PlCash:cash,fl2PlOnline:online,fl2PlRokad:rokad,fl2PlExpenses:expenses,fl2PlTotalReceived:totalReceived,fl2PlTotalSale:totalSale};
-      Object.entries(values).forEach(([id,v])=>$(id).textContent=money(v));
-      $("fl2MonthlyPlPeriodLabel").textContent="Period: "+from+" to "+to+" · Sale quantities: Beer "+qty.beer.toLocaleString("en-IN")+" · Liquor "+qty.liquor.toLocaleString("en-IN");
+      const values={fl2PlBeerWholesale:purchase.beer.wholesale,fl2PlBeerTcs:purchase.beer.tcs,fl2PlBeerPurchaseValue:purchase.beer.payable,fl2PlLiquorWholesale:purchase.liquor.wholesale,fl2PlLiquorTcs:purchase.liquor.tcs,fl2PlLiquorPurchaseValue:purchase.liquor.payable,fl2PlBeerInvoiceMrp:purchase.beer.mrp,fl2PlLiquorInvoiceMrp:purchase.liquor.mrp,fl2PlBeerSale:sale.beer,fl2PlLiquorSale:sale.liquor,fl2PlCash:cash,fl2PlOnline:online,fl2PlRokad:rokad,fl2PlExpenses:expenses,fl2PlTotalReceived:totalReceived,fl2PlTotalSale:totalSale};
+      Object.entries(values).forEach(([id,v])=>{if($(id))$(id).textContent=money(v);});
+      $("fl2MonthlyPlPeriodLabel").textContent="Period: "+from+" to "+to+" · Invoices: "+invoiceRows.length+" · Sale qty: Beer "+qty.beer.toLocaleString("en-IN")+" · Liquor "+qty.liquor.toLocaleString("en-IN");
       $("fl2MonthlyPlRows").innerHTML=[
-       ["FL2 Purchase Value",money(beerPurchase),money(liquorPurchase)],
+       ["Invoice count",String(purchase.beer.count),String(purchase.liquor.count)],
+       ["Wholesale Purchase",money(purchase.beer.wholesale),money(purchase.liquor.wholesale)],
+       ["TCS Paid / Recorded",money(purchase.beer.tcs),money(purchase.liquor.tcs)],
+       ["Total Payable (editable invoice amount)",money(purchase.beer.payable),money(purchase.liquor.payable)],
+       ["Invoice MRP Total",money(purchase.beer.mrp),money(purchase.liquor.mrp)],
        ["MRP Sale Value",money(sale.beer),money(sale.liquor)],
-       ["Cash Received",money(cash),"—"],
-       ["Online Received",money(online),"—"],
-       ["Rokad Received",money(rokad),"—"],
-       ["Expenses",money(expenses),"—"],
-       ["Total Received (Cash + Online + Rokad + Expenses)","—",money(totalReceived)],
-       ["Total MRP Sale",money(sale.beer),money(totalSale)]
-      ].map((r,i)=>`<tr${i===6?' style="font-weight:800;background:rgba(245,197,66,.09)"':""}><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+       ["Cash Received",money(cash),"—"],["Online Received",money(online),"—"],["Rokad Received",money(rokad),"—"],["Expenses",money(expenses),"—"],
+       ["Total Received (Cash + Online + Rokad + Expenses)","—",money(totalReceived)],["Total MRP Sale",money(sale.beer),money(totalSale)]
+      ].map((r,i)=>`<tr${i===2||i===3||i===10?' style="font-weight:800;background:rgba(245,197,66,.09)"':""}><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+      const manualBeer=$("fl2MonthlyPlBeerPurchase").value,manualLiquor=$("fl2MonthlyPlLiquorPurchase").value;
+      $("fl2PlBeerDifference").textContent="—";$("fl2PlLiquorDifference").textContent="—";$("fl2PlNetDifference").textContent="—";
       $("fl2MonthlyPlPdfBtn").disabled=false;
-      setMsg("fl2MonthlyPlStatus",`Report ready · ${from} to ${to}. MRP sales from Inventory Register × saved MRP. Cash/Online uses Night Cash Received; Daily Counter is fallback only on dates without Night Cash. Rokad uses Night Cash or legacy Daily Cash fallback. Expenses use Expense Register. Total Received includes Expenses as requested. Existing records were only read.`);
+      setMsg("fl2MonthlyPlStatus",`Auto report ready · ${from} to ${to}. Invoice purchase values use scanned FL2 invoices; TCS uses saved value or 2% estimate only when missing. Total Payable uses edited invoice payable when present. Sales and receipts fetched independently. Manual comparison below does not affect this report.`);
+      if(manualBeer!==""||manualLiquor!=="")fl2MonthlyPlManualChanged();
      }catch(e){setMsg("fl2MonthlyPlStatus","Report error: "+(e.message||String(e)));console.error("FL2 Monthly P&L:",e);}
-     finally{if(btn){btn.disabled=false;btn.textContent="Generate Report";}}
+     finally{if(btn){btn.disabled=false;btn.textContent="↻ Refresh Report";}}
     }
     async function downloadFl2MonthlyPlPdf(){
      const d=window.fl2MonthlyPlReportData;
-     if(!d){setMsg("fl2MonthlyPlStatus","Pehle Generate Report dabayein.");return;}
+     if(!d){setMsg("fl2MonthlyPlStatus","Pehle period select karein.");return;}
      if(!window.jspdf?.jsPDF){setMsg("fl2MonthlyPlStatus","PDF library load nahi hui. Internet connection check karein.");return;}
      const {jsPDF}=window.jspdf,doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
      await applyOfficePdfStyle(doc,"Monthly Profit & Loss Report");
@@ -4549,29 +4579,14 @@
      doc.setFontSize(12);doc.text("MONTHLY PROFIT & LOSS REPORT",left,y);y+=7;
      doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text("Period: "+d.from+" to "+d.to,left,y);y+=10;
      const rows=[
-      ["Beer FL2 Purchase Value",d.beerPurchase],
-      ["Liquor FL2 Purchase Value",d.liquorPurchase],
-      ["Beer MRP Sale",d.sale.beer],
-      ["Liquor MRP Sale",d.sale.liquor],
-      ["Total MRP Sale",d.totalSale],
-      ["Cash Received",d.cash],
-      ["Online Received",d.online],
-      ["Rokad Received",d.rokad],
-      ["Expenses",d.expenses],
-      ["Total Received (Cash + Online + Rokad + Expenses)",d.totalReceived]
+      ["Beer Wholesale Purchase",d.purchase.beer.wholesale],["Beer TCS",d.purchase.beer.tcs],["Beer Total Payable",d.purchase.beer.payable],
+      ["Liquor Wholesale Purchase",d.purchase.liquor.wholesale],["Liquor TCS",d.purchase.liquor.tcs],["Liquor Total Payable",d.purchase.liquor.payable],
+      ["Beer Invoice MRP Total",d.purchase.beer.mrp],["Liquor Invoice MRP Total",d.purchase.liquor.mrp],
+      ["Beer MRP Sale",d.sale.beer],["Liquor MRP Sale",d.sale.liquor],["Total MRP Sale",d.totalSale],
+      ["Cash Received",d.cash],["Online Received",d.online],["Rokad Received",d.rokad],["Expenses",d.expenses],["Total Received (Cash + Online + Rokad + Expenses)",d.totalReceived]
      ];
-     const rowH=10;
-     rows.forEach((r,i)=>{
-      if(y>270){doc.addPage("a4","portrait");y=20;}
-      if(i===4||i===9){doc.setFillColor(245,197,66);doc.setTextColor(15,35,55);doc.rect(left,y-6,right-left,rowH,"F");doc.setFont("helvetica","bold");}
-      else{doc.setTextColor(30,45,60);doc.setFont("helvetica",i===0||i===1?"bold":"normal");}
-      doc.setFontSize(10);doc.text(r[0],left+3,y);doc.text(officePdfNumber(r[1]),right-3,y,{align:"right"});y+=rowH;
-     });
-     y+=8;doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(90,100,110);
-     doc.text("MRP sale = recorded Inventory sale quantity × currently saved product MRP.",left,y);y+=5;
-     doc.text("Cash/Online: Night Cash Received; Daily Counter fallback only when Night Cash is absent for a date.",left,y);y+=5;
-     doc.text("Rokad: Night Cash Received, with legacy Daily Cash fallback. Expenses: Expense Register.",left,y);y+=5;
-     doc.text("Total Received includes Expenses as requested. Purchase values are manually entered.",left,y);
+     rows.forEach((r,i)=>{if(y>270){doc.addPage("a4","portrait");y=20;}if(i===2||i===5||i===15){doc.setFillColor(245,197,66);doc.setTextColor(15,35,55);doc.rect(left,y-6,right-left,10,"F");doc.setFont("helvetica","bold");}else{doc.setTextColor(30,45,60);doc.setFont("helvetica","normal");}doc.setFontSize(9);doc.text(r[0],left+3,y);doc.text(officePdfNumber(r[1]),right-3,y,{align:"right"});y+=9;});
+     if(d.manual&&(d.manual.beer!==null||d.manual.liquor!==null)){y+=7;doc.setFont("helvetica","bold");doc.text("MANUAL COMPARISON — SEPARATE CHECK",left,y);y+=7;const mr=[["Manual Beer",d.manual.beer],["Beer Difference",d.manual.beerDifference],["Manual Liquor",d.manual.liquor],["Liquor Difference",d.manual.liquorDifference],["Net Difference",d.manual.netDifference]];mr.forEach(r=>{if(y>270){doc.addPage("a4","portrait");y=20;}doc.setFont("helvetica","normal");doc.text(r[0],left+3,y);doc.text(r[1]===null?"—":officePdfNumber(r[1]),right-3,y,{align:"right"});y+=8;});}
      doc.save("Abhishek-Composite-Monthly-PL-"+d.from+"-to-"+d.to+".pdf");
     }
 
