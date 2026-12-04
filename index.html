@@ -5224,7 +5224,7 @@
       const readAll=async make=>fetchAllInventoryRows(make);
       const [productsRows,movementRows,invoiceRows,cashRows,expenseRows,overrideRows,daybookRows]=await Promise.all([
        readAll(()=>db.from("inventory_products").select("id,category,brand_name,size,opening_stock,mrp,wholesale_price").eq("user_id",user.id).order("brand_name")),
-       readAll(()=>db.from("inventory_register_entries").select("product_id,entry_date,purchase_qty,sale_qty").eq("user_id",user.id).lt("entry_date",to).order("entry_date")),
+       readAll(()=>db.from("inventory_register_entries").select("product_id,entry_date,purchase_qty,sale_qty").eq("user_id",user.id).lte("entry_date",to).order("entry_date")),
        readAll(()=>db.from("purchase_invoices").select("category,invoice_date,wholesale_amount,tcs_amount,total_amount_to_pay,fl2_recorded_payable_amount").eq("user_id",user.id).gte("invoice_date",from).lte("invoice_date",to)),
        readAll(()=>db.from("inventory_day_summary").select("record_date,category,cash_received,online_received").eq("user_id",user.id).gte("record_date",from).lte("record_date",to)),
        readAll(()=>db.from("daily_expenses").select("expense_date,amount,category").eq("user_id",user.id).gte("expense_date",from).lte("expense_date",to)),
