@@ -4608,11 +4608,14 @@
     async function loadFl2MonthlyStockProfit(from,to,sale,expenseRows,purchase){
      const firstMonth=from.slice(0,7)+"-01",prevDate=new Date(firstMonth+"T00:00:00");prevDate.setMonth(prevDate.getMonth()-1);
      const prevMonth=prevDate.getFullYear()+"-"+String(prevDate.getMonth()+1).padStart(2,"0")+"-01";
-     const [stockProducts,movements,previousRows]=await Promise.all([
+     const [stockProducts,movements,previousRows,invoiceRows]=await Promise.all([
       fetchAllInventoryRows(()=>db.from("inventory_products").select("id,category,brand_name,size,opening_stock,mrp,wholesale_price").eq("user_id",user.id).order("brand_name")),
-      fetchAllInventoryRows(()=>db.from("inventory_register_entries").select("product_id,entry_date,purchase_qty,sale_qty").eq("user_id",user.id).lte("entry_date",to).order("entry_date")),
-      fetchAllInventoryRows(()=>db.from("monthly_stock_valuation_snapshots").select("product_id,category,closing_qty,wholesale_rate,wholesale_value,mrp_rate,mrp_value,period_month").eq("user_id",user.id).eq("period_month",prevMonth))
+      fetchAllInventoryRows(()=>db.from("inventory_register_entries").select("product_id,entry_date,sale_qty").eq("user_id",user.id).lte("entry_date",to).order("entry_date")),
+      fetchAllInventoryRows(()=>db.from("monthly_stock_valuation_snapshots").select("product_id,category,closing_qty,wholesale_rate,wholesale_value,mrp_rate,mrp_value,period_month").eq("user_id",user.id).eq("period_month",prevMonth)),
+      fetchAllInventoryRows(()=>db.from("purchase_invoices").select("id,invoice_date,receiving_date").eq("user_id",user.id).lte("invoice_date",to).order("invoice_date"))
      ]);
+     const invoiceIds=invoiceRows.map(x=>x.id);
+     const purchaseLines=invoiceIds.length?await fetchAllInventoryRows(()=>db.from("purchase_items").select("product_id,quantity,invoice_id").eq("user_id",user.id).in("invoice_id",invoiceIds)):[];
      const previous=new Map(previousRows.map(x=>[String(x.product_id),x]));
      const sums={beer:{openingQty:0,openingWholesale:0,openingMrp:0,closingQty:0,closingWholesale:0,closingMrp:0,cogs:0,grossProfit:0,expenses:0,sale:num(sale.beer)},liquor:{openingQty:0,openingWholesale:0,openingMrp:0,closingQty:0,closingWholesale:0,closingMrp:0,cogs:0,grossProfit:0,expenses:0,sale:num(sale.liquor)}};
      const snapshots=[];
@@ -4622,11 +4625,15 @@
       const rows=movements.filter(x=>String(x.product_id)===key);
       const before=rows.filter(x=>String(x.entry_date)<from);
       const current=rows.filter(x=>String(x.entry_date)>=from&&String(x.entry_date)<=to);
-      const openingQty=prev?num(prev.closing_qty):num(p.opening_stock)+before.reduce((a,x)=>a+num(x.purchase_qty)-num(x.sale_qty),0);
+      const productInvoices=new Set(invoiceRows.filter(inv=>String(inv.invoice_date||inv.receiving_date||"")<=to).map(inv=>String(inv.id)));
+      const productPurchases=purchaseLines.filter(line=>String(line.product_id)===key&&productInvoices.has(String(line.invoice_id)));
+      const openingPurchases=productPurchases.filter(line=>{const inv=invoiceRows.find(x=>String(x.id)===String(line.invoice_id));return inv&&String(inv.invoice_date||inv.receiving_date||"")<from;}).reduce((a,x)=>a+num(x.quantity),0);
+      const periodPurchases=productPurchases.filter(line=>{const inv=invoiceRows.find(x=>String(x.id)===String(line.invoice_id));const d=String(inv?.invoice_date||inv?.receiving_date||"");return d>=from&&d<=to;}).reduce((a,x)=>a+num(x.quantity),0);
+      const openingQty=prev?num(prev.closing_qty):num(p.opening_stock)+openingPurchases-before.reduce((a,x)=>a+num(x.sale_qty),0);
       const openingWholesale=prev?num(prev.wholesale_value):openingQty*rate.wholesale_base;
       const openingMrp=prev?num(prev.mrp_value):openingQty*rate.mrp;
-      const bought=current.reduce((a,x)=>a+num(x.purchase_qty),0),sold=current.reduce((a,x)=>a+num(x.sale_qty),0);
-      const closingQty=openingQty+bought-sold,closingWholesale=closingQty*rate.wholesale_base,closingMrp=closingQty*rate.mrp;
+      const sold=current.reduce((a,x)=>a+num(x.sale_qty),0);
+      const closingQty=openingQty+periodPurchases-sold,closingWholesale=closingQty*rate.wholesale_base,closingMrp=closingQty*rate.mrp;
       const s=sums[cat];s.openingQty+=openingQty;s.openingWholesale+=openingWholesale;s.openingMrp+=openingMrp;s.closingQty+=closingQty;s.closingWholesale+=closingWholesale;s.closingMrp+=closingMrp;
       snapshots.push({user_id:user.id,period_month:firstMonth,product_id:p.id,category:cat,closing_qty:closingQty,wholesale_rate:rate.wholesale_base,wholesale_value:closingWholesale,mrp_rate:rate.mrp,mrp_value:closingMrp,generated_at:new Date().toISOString()});
      }
