@@ -5222,13 +5222,14 @@
      if(button){button.disabled=true;button.textContent="Generating…";}
      try{
       const readAll=async make=>fetchAllInventoryRows(make);
-      const [productsRows,movementRows,invoiceRows,cashRows,expenseRows,overrideRows]=await Promise.all([
+      const [productsRows,movementRows,invoiceRows,cashRows,expenseRows,overrideRows,daybookRows]=await Promise.all([
        readAll(()=>db.from("inventory_products").select("id,category,brand_name,size,opening_stock,mrp,wholesale_price").eq("user_id",user.id).order("brand_name")),
        readAll(()=>db.from("inventory_register_entries").select("product_id,entry_date,purchase_qty,sale_qty").eq("user_id",user.id).lt("entry_date",to).order("entry_date")),
        readAll(()=>db.from("purchase_invoices").select("category,invoice_date,wholesale_amount,tcs_amount,total_amount_to_pay,fl2_recorded_payable_amount").eq("user_id",user.id).gte("invoice_date",from).lte("invoice_date",to)),
-       readAll(()=>db.from("daily_cash").select("record_date,cash_received,online_received,credit_rokad").eq("user_id",user.id).gte("record_date",from).lte("record_date",to)),
+       readAll(()=>db.from("inventory_day_summary").select("record_date,category,cash_received,online_received").eq("user_id",user.id).gte("record_date",from).lte("record_date",to)),
        readAll(()=>db.from("daily_expenses").select("expense_date,amount,category").eq("user_id",user.id).gte("expense_date",from).lte("expense_date",to)),
-       readAll(()=>db.from("inventory_opening_overrides").select("product_id,effective_date,opening_qty").eq("user_id",user.id).lte("effective_date",from).order("effective_date"))
+       readAll(()=>db.from("inventory_opening_overrides").select("product_id,effective_date,opening_qty").eq("user_id",user.id).lte("effective_date",from).order("effective_date")),
+       readAll(()=>db.from("daily_cash").select("record_date,credit_rokad").eq("user_id",user.id).gte("record_date",from).lte("record_date",to))
       ]);
       const byId=new Map(productsRows.map(p=>[String(p.id),p]));
       const totals={liquor:{openingQty:0,openingWholesale:0,openingMrp:0,purchaseQty:0,saleQty:0,purchaseWholesale:0,tcs:0,payable:0,sale:0,closingQty:0,closingWholesale:0,closingMrp:0,expenses:0,cash:0,online:0,grossProfit:0},beer:{openingQty:0,openingWholesale:0,openingMrp:0,purchaseQty:0,saleQty:0,purchaseWholesale:0,tcs:0,payable:0,sale:0,closingQty:0,closingWholesale:0,closingMrp:0,expenses:0,cash:0,online:0,grossProfit:0}};
@@ -5251,7 +5252,7 @@
       for(const x of cashRows){const t=totals[norm(x.category)];t.cash+=num(x.cash_received);t.online+=num(x.online_received);}
       for(const x of expenseRows){const cat=String(x.category||"").toLowerCase();if(cat==="liquor"||cat==="beer")totals[cat].expenses+=num(x.amount);}
       for(const cat of ["liquor","beer"]){const t=totals[cat];const cogs=t.openingWholesale+t.purchaseWholesale-t.closingWholesale;t.grossProfit=t.sale-cogs;}
-      const overallRokad=cashRows.reduce((s,x)=>s+num(x.credit_rokad),0);
+      const overallRokad=daybookRows.reduce((s,x)=>s+num(x.credit_rokad),0);
       monthEndReportData={month,from,to,totals,overallRokad,unassignedExpenses:expenseRows.filter(x=>!["liquor","beer"].includes(String(x.category||"").toLowerCase())).reduce((s,x)=>s+num(x.amount),0)};
       $("merLiquorSale").textContent=money(totals.liquor.sale);$("merBeerSale").textContent=money(totals.beer.sale);$("merPayable").textContent=money(totals.liquor.payable+totals.beer.payable);$("merTcs").textContent=money(totals.liquor.tcs+totals.beer.tcs);
       const fmtQ=v=>num(v).toLocaleString("en-IN",{maximumFractionDigits:2});
