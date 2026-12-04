@@ -3986,7 +3986,7 @@
       const invoiceIds=(passes||[]).map(x=>x.purchase_invoice_id).filter(Boolean);
       if(!invoiceIds.length){$("fl2PurchaseHistoryRows").innerHTML='<tr><td colspan="10" class="empty">Abhi koi QR-scanned invoice save nahi hui.</td></tr>';fl2RenderPurchaseKpis([]);setMsg("fl2PurchaseHistoryMsg","0 scanned invoices found.");return;}
       const [invoiceRows,itemRows,lineRows]=await Promise.all([
-       fetchAllInventoryRows(()=>db.from("purchase_invoices").select("id,invoice_number,invoice_date,receiving_date,supplier_name,category,mrp_total,wholesale_amount,tcs_amount,total_amount_to_pay,indent_number").eq("user_id",user.id).in("id",invoiceIds).order("invoice_date",{ascending:false})),
+       fetchAllInventoryRows(()=>db.from("purchase_invoices").select("id,invoice_number,invoice_date,receiving_date,supplier_name,category,mrp_total,wholesale_amount,tcs_amount,total_amount_to_pay,fl2_recorded_payable_amount,indent_number").eq("user_id",user.id).in("id",invoiceIds).order("invoice_date",{ascending:false})),
        fetchAllInventoryRows(()=>db.from("purchase_items").select("id,invoice_id,product_id,quantity,purchase_rate").eq("user_id",user.id).in("invoice_id",invoiceIds)),
        fetchAllInventoryRows(()=>db.from("fl2_shop_invoice_lines").select("invoice_no,product_id,brand_name,size,quantity,wholesale_price,line_total,mrp").eq("user_id",user.id).in("invoice_no",(passes||[]).map(x=>x.transport_pass_no||"").filter(Boolean)))
       ]);
@@ -3999,7 +3999,7 @@
        const wholesale=inv.wholesale_amount!=null?num(inv.wholesale_amount):items.reduce((a,x)=>a+num(x.quantity)*num(x.purchase_rate),0);
        const tcs=inv.tcs_amount!=null?num(inv.tcs_amount):Number((wholesale*.02).toFixed(2));
        const mrp=inv.mrp_total!=null?num(inv.mrp_total):lines.reduce((a,x)=>a+num(x.quantity)*num(x.mrp),0);
-       const payable=inv.total_amount_to_pay!=null?num(inv.total_amount_to_pay):wholesale+tcs;
+       const payable=inv.fl2_recorded_payable_amount!=null?num(inv.fl2_recorded_payable_amount):(inv.total_amount_to_pay!=null?num(inv.total_amount_to_pay):wholesale+tcs);
        const detail=items.map(x=>{
         const p=products.find(z=>String(z.id)===String(x.product_id));
         const line=lines.find(z=>String(z.product_id)===String(x.product_id));
@@ -4010,7 +4010,7 @@
       const html=records.map(inv=>{
        const detailRows=inv.detail.map(d=>'<tr><td>'+safe(d.brand)+'</td><td>'+safe(d.size)+'</td><td>'+d.qty.toLocaleString("en-IN")+'</td><td>'+money(d.rate)+'</td><td>'+money(d.amount)+'</td><td>'+money(d.mrp)+'</td><td>'+money(d.qty*d.mrp)+'</td></tr>').join("");
        const detailTable='<details><summary style="cursor:pointer;color:#d6a900;font-weight:700">View '+inv.detail.length+' items</summary><div class="table-wrap"><table style="min-width:700px"><thead><tr><th>Brand</th><th>Size</th><th>Bottles</th><th>Wholesale / Bottle</th><th>Purchase Value</th><th>MRP / Bottle</th><th>MRP Value</th></tr></thead><tbody>'+detailRows+'</tbody></table></div></details>';
-       return '<tr><td>'+safe(inv.receiving_date||inv.invoice_date)+'</td><td><b>'+safe(inv.invoice_number)+'</b>'+(inv.indent_number?'<div class="muted">Indent: '+safe(inv.indent_number)+'</div>':"")+'</td><td>'+safe(inv.supplier_name||"—")+'</td><td>'+safe(inv.category)+'</td><td>'+inv.qty.toLocaleString("en-IN")+'</td><td>'+money(inv.wholesale)+'</td><td>'+money(inv.tcs)+(inv.tcsEstimated?'<div class="muted">2% calculated</div>':"")+'</td><td>'+money(inv.payable)+'</td><td>'+money(inv.mrp)+'</td><td>'+detailTable+'<button class="btn danger" style="margin-top:8px" type="button" onclick="fl2DeletePurchaseInvoice(\''+safe(inv.id)+'\',this)">Delete Invoice</button></td></tr>';
+       return '<tr><td>'+safe(inv.receiving_date||inv.invoice_date)+'</td><td><b>'+safe(inv.invoice_number)+'</b>'+(inv.indent_number?'<div class="muted">Indent: '+safe(inv.indent_number)+'</div>':"")+'</td><td>'+safe(inv.supplier_name||"—")+'</td><td>'+safe(inv.category)+'</td><td>'+inv.qty.toLocaleString("en-IN")+'</td><td>'+money(inv.wholesale)+'</td><td>'+money(inv.tcs)+(inv.tcsEstimated?'<div class="muted">2% calculated</div>':"")+'</td><td><b>'+money(inv.payable)+'</b><button class="btn secondary" style="display:block;margin-top:6px;white-space:nowrap" type="button" onclick="fl2EditRecordedPayable(\''+safe(inv.id)+'\',\''+Number(inv.payable).toFixed(2)+'\',this)">Edit Payable</button></td><td>'+money(inv.mrp)+'</td><td>'+detailTable+'<button class="btn danger" style="margin-top:8px" type="button" onclick="fl2DeletePurchaseInvoice(\''+safe(inv.id)+'\',this)">Delete Invoice</button></td></tr>';
       }).join("");
       $("fl2PurchaseHistoryRows").innerHTML=html||'<tr><td colspan="10" class="empty">Selected filter mein scanned invoices nahi mili.</td></tr>';
       fl2RenderPurchaseKpis(records);
@@ -4044,6 +4044,25 @@
      const invoices=records.length,wholesale=records.reduce((a,x)=>a+x.wholesale,0),tcs=records.reduce((a,x)=>a+x.tcs,0),mrp=records.reduce((a,x)=>a+x.mrp,0);
      $("fl2PurchaseKpis").innerHTML=[["Invoices",invoices.toLocaleString("en-IN")],["Purchase Amount",money(wholesale)],["Total TCS",money(tcs)],["Total MRP",money(mrp)]].map(x=>'<div class="kpi"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join("");
     }
+    async function fl2EditRecordedPayable(id,currentValue,button){
+     if(!id||!db||!user)return;
+     const entered=prompt("Enter editable FL2 register Total Payable Amount (₹). This separate record value will NOT change inventory, stock, wholesale, TCS, or existing P&L calculations:",String(currentValue??"0"));
+     if(entered===null)return;
+     const amount=Number(String(entered).replace(/,/g,"").trim());
+     if(!Number.isFinite(amount)||amount<0){setMsg("fl2PurchaseHistoryMsg","Valid non-negative payable amount enter karein.");return;}
+     if(button){button.disabled=true;button.textContent="Saving…";}
+     try{
+      const {data,error}=await db.from("purchase_invoices").update({fl2_recorded_payable_amount:amount}).eq("id",id).eq("user_id",user.id).select("id,fl2_recorded_payable_amount").maybeSingle();
+      if(error)throw error;
+      if(!data)throw new Error("Record update nahi hua. Login / row permission check karein.");
+      setMsg("fl2PurchaseHistoryMsg","Editable Total Payable Amount record saved: "+money(amount)+". Existing invoice total and P&L calculation unchanged.");
+      await loadFl2PurchaseHistory();
+     }catch(e){
+      setMsg("fl2PurchaseHistoryMsg","Payable amount save nahi hua: "+(e.message||String(e)));
+      if(button){button.disabled=false;button.textContent="Edit Payable";}
+     }
+    }
+
     async function fl2DeletePurchaseInvoice(id,button){
      if(!id||!db||!user)return;
      const row=button?.closest("tr"),invoiceNo=row?.querySelector("td:nth-child(2) b")?.textContent||"this invoice";
