@@ -902,7 +902,7 @@
        </div>
        <div class="panel" style="margin:12px 0;padding:14px;border:1px solid #f5c54255;background:linear-gradient(110deg,#123456aa,#0b2039aa)">
         <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));align-items:end">
-         <label>Report Period<select id="fl2MonthlyPlRange" onchange="onFl2MonthlyPlPeriodChange()"><option value="today">Today</option><option value="7days">Last 7 Days</option><option value="month" selected>This Month</option><option value="year">This Year</option><option value="custom">Custom Date</option></select></label>
+         <label>Report Period<select id="fl2MonthlyPlRange" onchange="onFl2MonthlyPlPeriodChange()"><option value="today">Today</option><option value="7days">Last 7 Days</option><option value="month" selected>This Month</option><option value="lastmonth">Last Month</option><option value="year">This Year</option><option value="custom">Custom Date</option></select></label>
          <label id="fl2MonthlyPlFromWrap" style="display:none">From Date<input type="date" id="fl2MonthlyPlFrom" onchange="onFl2MonthlyPlPeriodChange()"></label>
          <label id="fl2MonthlyPlToWrap" style="display:none">To Date<input type="date" id="fl2MonthlyPlTo" onchange="onFl2MonthlyPlPeriodChange()"></label>
          <div style="align-self:end"><button class="btn secondary full" id="fl2MonthlyPlGenerate" type="button" onclick="generateFl2MonthlyPlReport(this)">↻ Refresh Report</button></div>
@@ -4444,6 +4444,7 @@
      if(mode==="today")return {from:to,to};
      if(mode==="7days"){const start=new Date(now);start.setDate(start.getDate()-6);return {from:fl2MrpLocalDate(start),to};}
      if(mode==="month")return {from:to.slice(0,7)+"-01",to};
+     if(mode==="lastmonth"){const first=new Date(now.getFullYear(),now.getMonth()-1,1),last=new Date(now.getFullYear(),now.getMonth(),0);return {from:fl2MonthlyPlDate(first),to:fl2MonthlyPlDate(last)};}
      if(mode==="year")return {from:now.getFullYear()+"-01-01",to};
      const from=$("fl2MrpFrom").value,customTo=$("fl2MrpTo").value;
      if(!from||!customTo||from>customTo)throw new Error("Custom Date ke liye valid From Date aur To Date select karein.");
