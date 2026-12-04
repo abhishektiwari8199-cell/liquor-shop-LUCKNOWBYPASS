@@ -4622,7 +4622,7 @@
       const purchase={beer:{wholesale:0,tcs:0,payable:0,mrp:0,count:0},liquor:{wholesale:0,tcs:0,payable:0,mrp:0,count:0}};
       for(const inv of invoiceRows){
        const cat=String(inv.category||"").toLowerCase();if(!purchase[cat])continue;
-       const wholesale=num(inv.wholesale_amount),tcs=inv.tcs_amount!=null?num(inv.tcs_amount):wholesale*.02;
+       const wholesale=num(inv.wholesale_amount),tcs=inv.tcs_amount!=null?num(inv.tcs_amount):0;
        const payable=inv.fl2_recorded_payable_amount!=null?num(inv.fl2_recorded_payable_amount):(inv.total_amount_to_pay!=null?num(inv.total_amount_to_pay):wholesale+tcs);
        const p=purchase[cat];p.wholesale+=wholesale;p.tcs+=tcs;p.payable+=payable;p.mrp+=num(inv.mrp_total);p.count++;
       }
@@ -4677,7 +4677,7 @@
       const manualBeer=$("fl2MonthlyPlBeerPurchase").value,manualLiquor=$("fl2MonthlyPlLiquorPurchase").value;
       $("fl2PlBeerDifference").textContent="—";$("fl2PlLiquorDifference").textContent="—";$("fl2PlNetDifference").textContent="—";
       $("fl2MonthlyPlPdfBtn").disabled=false;
-      setMsg("fl2MonthlyPlStatus",`Auto report ready · ${from} to ${to}. Invoice purchase values use scanned FL2 invoices; TCS uses saved value or 2% estimate only when missing. Total Payable uses edited invoice payable when present. Sales and receipts fetched independently. Manual comparison below does not affect this report.`);
+      setMsg("fl2MonthlyPlStatus",`Auto report ready · ${from} to ${to}. Invoice purchase values use scanned FL2 invoices; TCS uses only the actual saved invoice value; missing TCS is treated as zero and is not estimated. Total Payable uses edited invoice payable when present. Sales and receipts fetched independently. Manual comparison below does not affect this report.`);
       if(manualBeer!==""||manualLiquor!=="")fl2MonthlyPlManualChanged();
       else{$("fl2PlBeerDifference").textContent="—";$("fl2PlLiquorDifference").textContent="—";$("fl2PlNetDifference").textContent="—";}
       if(savedManual)setMsg("fl2MonthlyPlManualSaveStatus","Previously saved entry loaded for "+from+" to "+to+". Last saved: "+new Date(savedManual.updated_at).toLocaleString("en-IN")+". You can edit and Save Monthly Entry again.");
@@ -4699,6 +4699,10 @@
       ["Liquor Wholesale Purchase",d.purchase.liquor.wholesale],["Liquor TCS",d.purchase.liquor.tcs],["Liquor Total Payable",d.purchase.liquor.payable],
       ["Beer Invoice MRP Total",d.purchase.beer.mrp],["Liquor Invoice MRP Total",d.purchase.liquor.mrp],
       ["Beer MRP Sale",d.sale.beer],["Liquor MRP Sale",d.sale.liquor],["Total MRP Sale",d.totalSale],
+      ...(fl2MonthEndStockData?[
+       ["Beer Opening Stock Wholesale Value",fl2MonthEndStockData.sums.beer.openingWholesale],["Beer Opening Stock MRP Value",fl2MonthEndStockData.sums.beer.openingMrp],["Beer Closing Stock Wholesale Value",fl2MonthEndStockData.sums.beer.closingWholesale],["Beer Closing Stock MRP Value",fl2MonthEndStockData.sums.beer.closingMrp],["Beer Gross Profit Before Expenses",fl2MonthEndStockData.sums.beer.grossProfit],
+       ["Liquor Opening Stock Wholesale Value",fl2MonthEndStockData.sums.liquor.openingWholesale],["Liquor Opening Stock MRP Value",fl2MonthEndStockData.sums.liquor.openingMrp],["Liquor Closing Stock Wholesale Value",fl2MonthEndStockData.sums.liquor.closingWholesale],["Liquor Closing Stock MRP Value",fl2MonthEndStockData.sums.liquor.closingMrp],["Liquor Gross Profit Before Expenses",fl2MonthEndStockData.sums.liquor.grossProfit],["Total Gross Profit Before Expenses",fl2MonthEndStockData.sums.beer.grossProfit+fl2MonthEndStockData.sums.liquor.grossProfit]
+      ]:[]),
       ["Cash Received",d.cash],["Online Received",d.online],["Rokad Received",d.rokad],["Expenses",d.expenses],["Total Received (Cash + Online + Rokad + Expenses)",d.totalReceived]
      ];
      rows.forEach((r,i)=>{if(y>270){doc.addPage("a4","portrait");y=20;}if(i===2||i===5||i===15){doc.setFillColor(245,197,66);doc.setTextColor(15,35,55);doc.rect(left,y-6,right-left,10,"F");doc.setFont("helvetica","bold");}else{doc.setTextColor(30,45,60);doc.setFont("helvetica","normal");}doc.setFontSize(9);doc.text(r[0],left+3,y);doc.text(officePdfNumber(r[1]),right-3,y,{align:"right"});y+=9;});
