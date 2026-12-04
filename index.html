@@ -893,6 +893,45 @@
        <div class="category-card liquor glass"><div><span class="tag">INVOICE REGISTER</span><h4>FL2 Invoice Entry</h4><p>Scan and confirm the Transport Pass here. Received brand-wise quantities automatically update Inventory.</p><button class="btn" type="button" onclick="fl2Tab('invoice')">Open Invoice Register →</button></div><div class="art">🧾</div></div>
        <div class="category-card beer glass"><div><span class="tag">BRAND RATE CARD</span><h4>Wholesale Price</h4><p>Manage per-bottle wholesale price and MRP by Liquor / Beer brand.</p><button class="btn" type="button" onclick="fl2Tab('wholesale')">Open Wholesale Price →</button></div><div class="art">₹</div></div>
        <div class="category-card liquor glass"><div><span class="tag">BUSINESS PERFORMANCE</span><h4>Business Reconciliation &amp; Performance Audit</h4><p>Purchase value, MRP sales, collections, expenses and estimated business performance.</p><button class="btn" type="button" onclick="fl2Tab('reconciliation')">Open Business Audit →</button></div><div class="art">📊</div></div>
+       <div class="category-card beer glass"><div><span class="tag">MONTHLY BUSINESS REPORT</span><h4>Monthly Profit &amp; Loss Report</h4><p>Automatic MRP sale, cash, online, rokad and expenses. Enter only Beer and Liquor FL2 purchase totals.</p><button class="btn" type="button" onclick="fl2Tab('monthlypl')">Open Monthly P&amp;L →</button></div><div class="art">₹</div></div>
+      </div>
+      <div id="fl2MonthlyPlPanel" class="panel glass" style="display:none;min-width:0;overflow:hidden">
+       <div class="section-head" style="margin-top:0;align-items:flex-start">
+        <div style="min-width:0;flex:1"><span class="tag">OFFICIAL BUSINESS REPORT</span><h3 style="margin-top:8px">Monthly Profit &amp; Loss</h3><p>Select a period. MRP sale, Cash, Online, Rokad and Expenses will be fetched automatically. Only Beer and Liquor FL2 purchase values are manual.</p></div>
+        <button class="btn secondary" type="button" onclick="fl2Tab('home')">← FL2 Home</button>
+       </div>
+       <div class="panel" style="margin:12px 0;padding:14px;border:1px solid #f5c54255;background:linear-gradient(110deg,#123456aa,#0b2039aa)">
+        <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));align-items:end">
+         <label>Report Period<select id="fl2MonthlyPlRange" onchange="toggleFl2MonthlyPlCustom()"><option value="today">Today</option><option value="7days">Last 7 Days</option><option value="month" selected>This Month</option><option value="year">This Year</option><option value="custom">Custom Date</option></select></label>
+         <label id="fl2MonthlyPlFromWrap" style="display:none">From Date<input type="date" id="fl2MonthlyPlFrom"></label>
+         <label id="fl2MonthlyPlToWrap" style="display:none">To Date<input type="date" id="fl2MonthlyPlTo"></label>
+         <label>Beer FL2 Purchase Value (₹)<input type="number" id="fl2MonthlyPlBeerPurchase" min="0" step="0.01" inputmode="decimal" placeholder="Enter total Beer purchase" oninput="fl2MonthlyPlManualChanged()"></label>
+         <label>Liquor FL2 Purchase Value (₹)<input type="number" id="fl2MonthlyPlLiquorPurchase" min="0" step="0.01" inputmode="decimal" placeholder="Enter total Liquor purchase" oninput="fl2MonthlyPlManualChanged()"></label>
+         <div style="align-self:end"><button class="btn full" id="fl2MonthlyPlGenerate" type="button" onclick="generateFl2MonthlyPlReport(this)">Generate Report</button></div>
+        </div>
+       </div>
+       <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));min-width:0">
+        <div class="kpi glass" style="min-width:0"><small>BEER FL2 PURCHASE</small><strong id="fl2PlBeerPurchaseValue" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass" style="min-width:0"><small>LIQUOR FL2 PURCHASE</small><strong id="fl2PlLiquorPurchaseValue" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass" style="min-width:0"><small>BEER MRP SALE</small><strong id="fl2PlBeerSale" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass" style="min-width:0"><small>LIQUOR MRP SALE</small><strong id="fl2PlLiquorSale" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass" style="min-width:0"><small>CASH RECEIVED</small><strong id="fl2PlCash" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass" style="min-width:0"><small>ONLINE RECEIVED</small><strong id="fl2PlOnline" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass" style="min-width:0"><small>ROKAD RECEIVED</small><strong id="fl2PlRokad" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass" style="min-width:0"><small>EXPENSES</small><strong id="fl2PlExpenses" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass" style="min-width:0;border:1px solid #f5c54288"><small>TOTAL RECEIVED (CASH + ONLINE + ROKAD + EXPENSES)</small><strong id="fl2PlTotalReceived" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        <div class="kpi glass" style="min-width:0"><small>TOTAL MRP SALE</small><strong id="fl2PlTotalSale" style="overflow-wrap:anywhere">₹0.00</strong></div>
+       </div>
+       <div class="section-head" style="margin:18px 0 8px;align-items:center">
+        <div><h3>Report Details</h3><p id="fl2MonthlyPlPeriodLabel">Select a period and generate the report.</p></div>
+        <button class="btn secondary" id="fl2MonthlyPlPdfBtn" type="button" onclick="downloadFl2MonthlyPlPdf()" disabled>↓ Download Report PDF</button>
+       </div>
+       <div class="table-wrap" style="max-width:100%;overflow-x:auto">
+        <table style="width:100%;min-width:600px;table-layout:fixed"><thead><tr><th style="width:34%">Particulars</th><th style="width:33%">Beer</th><th style="width:33%">Liquor / Total</th></tr></thead>
+         <tbody id="fl2MonthlyPlRows"><tr><td colspan="3" class="empty">Generate report to fetch the selected period.</td></tr></tbody>
+        </table>
+       </div>
+       <div class="status" id="fl2MonthlyPlStatus">Automatic data will load from Inventory Register, Night Cash Received / Daily Counter fallback, Daily Cash and Expense Register. Existing records will not be edited.</div>
       </div>
       <div id="fl2InvoicePanel" class="panel glass">
        <div class="section-head" style="margin-top:0"><div><h3>Manual FL2 Invoice Entry</h3><p>One invoice line per brand; add another line for another brand.</p></div><button class="btn secondary" type="button" onclick="fl2Tab('home')">← FL2 Home</button></div>
@@ -1005,45 +1044,6 @@
         </div>
        </div>
        <div class="status" id="fl2ReconStatus">Choose a date range and run the audit. This report reads saved business records only; it does not edit stock or sales.</div>
-       <div class="panel glass" id="fl2MonthlyProfitLossEntry" style="margin:16px 0;border:1px solid #f5c54288;background:linear-gradient(120deg,#173b5d,#102941)">
-        <div class="section-head" style="margin:0 0 12px">
-         <div><span class="tag">MANUAL MONTHLY ENTRY</span><h3 style="margin-top:8px">Monthly Profit &amp; Loss — Amount Entry</h3><p>Is section mein monthly FL2 purchase aur received amounts manually enter karke total check karein. Abhi yeh values sirf screen par calculate hongi; koi existing report ya inventory record change nahi hoga.</p></div>
-        </div>
-        <div class="form-grid">
-         <label>Select Month<input type="month" id="fl2ManualPlMonth"></label>
-         <label>Beer FL2 Purchase Value (₹)<input type="number" id="fl2ManualBeerPurchase" min="0" step="0.01" inputmode="decimal" placeholder="Enter Beer FL2 purchase value" oninput="updateFl2ManualPlTotal()"></label>
-         <label>Liquor FL2 Purchase Value (₹)<input type="number" id="fl2ManualLiquorPurchase" min="0" step="0.01" inputmode="decimal" placeholder="Enter Liquor FL2 purchase value" oninput="updateFl2ManualPlTotal()"></label>
-         <label>Cash Received (₹)<input type="number" id="fl2ManualCashReceived" min="0" step="0.01" inputmode="decimal" placeholder="Enter cash received" oninput="updateFl2ManualPlTotal()"></label>
-         <label>Online Received (₹)<input type="number" id="fl2ManualOnlineReceived" min="0" step="0.01" inputmode="decimal" placeholder="Enter online received" oninput="updateFl2ManualPlTotal()"></label>
-         <label>Rokad Received (₹)<input type="number" id="fl2ManualRokadReceived" min="0" step="0.01" inputmode="decimal" placeholder="Enter rokad received" oninput="updateFl2ManualPlTotal()"></label>
-        </div>
-        <div class="kpis" style="margin-top:14px">
-         <div class="kpi glass" style="border:1px solid #f5c54288"><small>Grand Total — All 5 Amounts</small><strong id="fl2ManualPlGrandTotal">₹0.00</strong><div class="kpi-sub">Beer + Liquor + Cash + Online + Rokad</div></div>
-        </div>
-        <div class="status" id="fl2ManualPlStatus">Amounts enter karte hi total automatic calculate hoga. Save ya database update abhi enabled nahi hai.</div>
-       </div>
-       <div class="panel glass" id="fl2MrpSalesReport" style="margin:16px 0;border:1px solid #f5c54288;background:linear-gradient(120deg,#173b5d,#102941);min-width:0;overflow:hidden">
-        <div class="section-head" style="margin:0 0 12px;align-items:flex-start">
-         <div style="min-width:0;flex:1"><span class="tag">AUTO CALCULATED · MRP SALES</span><h3 style="margin-top:8px">Beer &amp; Liquor MRP Sales Report</h3><p>Date-wise Inventory sale quantity × currently saved product MRP. Select a period and generate the report.</p></div>
-        </div>
-        <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));align-items:end">
-         <label>Date Range<select id="fl2MrpSalesRange" onchange="toggleFl2MrpCustomDates()"><option value="today">Today</option><option value="7days">Last 7 Days</option><option value="month">This Month</option><option value="year">This Year</option><option value="custom">Custom Date</option></select></label>
-         <label id="fl2MrpFromWrap" style="display:none">From Date<input type="date" id="fl2MrpFrom"></label>
-         <label id="fl2MrpToWrap" style="display:none">To Date<input type="date" id="fl2MrpTo"></label>
-         <div style="align-self:end"><button class="btn full" id="fl2MrpGenerateBtn" type="button" onclick="generateFl2MrpSalesReport(this)">↻ Generate Report</button></div>
-        </div>
-        <div class="kpis" style="margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));min-width:0">
-         <div class="kpi glass" style="min-width:0"><small>BEER MRP SALE</small><strong id="fl2MrpBeerSale" style="overflow-wrap:anywhere">₹0.00</strong></div>
-         <div class="kpi glass" style="min-width:0"><small>LIQUOR MRP SALE</small><strong id="fl2MrpLiquorSale" style="overflow-wrap:anywhere">₹0.00</strong></div>
-         <div class="kpi glass" style="min-width:0;border-color:#f5c54288"><small>TOTAL MRP SALE</small><strong id="fl2MrpTotalSale" style="overflow-wrap:anywhere">₹0.00</strong></div>
-        </div>
-        <div class="table-wrap" style="margin-top:14px;max-width:100%;overflow-x:auto">
-         <table style="width:100%;min-width:520px;table-layout:fixed"><thead><tr><th style="width:24%">Department</th><th style="width:25%">Sale Quantity</th><th style="width:25%">MRP Sale Value</th><th style="width:26%">Calculation Basis</th></tr></thead>
-          <tbody id="fl2MrpSalesRows"><tr><td colspan="4" class="empty">Select date range and click Generate Report.</td></tr></tbody>
-         </table>
-        </div>
-        <div class="status" id="fl2MrpSalesStatus">Report generate karne par Beer aur Liquor ki MRP sale alag-alag aur combined total yahan dikhega. Existing inventory / sales data is read-only.</div>
-       </div>
        <div class="panel" style="margin:16px 0;border:1px solid #f5c54288;background:linear-gradient(120deg,#173b5d,#102941)">
         <div class="section-head" style="margin:0 0 12px"><div><h3>📅 Month-End Cash &amp; Profit Reconciliation</h3><p>Poore mahine ka maal, TCS, sale, collections aur expenses ka hisaab — kya sale ke hisaab se paisa receive hua?</p></div><span class="tag">MONTH CLOSE</span></div>
         <div class="form-grid" style="grid-template-columns:minmax(180px,260px) auto;align-items:end">
@@ -3787,17 +3787,18 @@
     (async()=>{try{initDb();const {data}=await db.auth.getSession();if(data.session){user=data.session.user;await openApp()}}catch(e){console.error("Startup:",e);setMsg("loginMsg","Startup error: "+e.message)}})();
 
     function fl2Tab(which){
-     const panels={home:[],invoice:["fl2InvoicePanel"],wholesale:["fl2WholesalePanel"],report:["fl2ReportPanel"],reconciliation:["fl2ReconciliationPanel"]};
+     const panels={home:[],invoice:["fl2InvoicePanel"],wholesale:["fl2WholesalePanel"],report:["fl2ReportPanel"],reconciliation:["fl2ReconciliationPanel"],monthlypl:["fl2MonthlyPlPanel"]};
      const homeCards=document.querySelector("#fl2 .category-cards");
      const homeHead=document.querySelector("#fl2 > .section-head");
      if(homeCards)homeCards.style.display=which==="home"?"grid":"none";
      if(homeHead)homeHead.style.display=which==="home"?"flex":"none";
-     ["fl2InvoicePanel","fl2WholesalePanel","fl2ReportPanel","fl2ReconciliationPanel"].forEach(id=>{
+     ["fl2InvoicePanel","fl2WholesalePanel","fl2ReportPanel","fl2ReconciliationPanel","fl2MonthlyPlPanel"].forEach(id=>{
       const el=$(id);if(el){el.style.display=(panels[which]||[]).includes(id)?"block":"none";el.style.marginTop="0";}
      });
      if(which==="invoice"){if(!$("fl2Date").value)$("fl2Date").value=today();if(!$("fl2PurchaseFrom").value)$("fl2PurchaseFrom").value=fl2SixMonthsAgo();if(!$("fl2PurchaseTo").value)$("fl2PurchaseTo").value=today();if(!$("fl2ManualFrom").value)$("fl2ManualFrom").value=STOCK_START_DATE;if(!$("fl2ManualTo").value)$("fl2ManualTo").value=today();fl2FillBrands();loadFl2PurchaseHistory();loadFl2ManualPurchaseEntries()}
      if(which==="wholesale"){fl2WholesaleSection("home");fl2OpenWholesale();}
      if(which==="report"){if(!$("fl2From").value)$("fl2From").value=today().slice(0,7)+"-01";if(!$("fl2To").value)$("fl2To").value=today();fl2FillFilterBrands()}
+     if(which==="monthlypl"){if(!$("fl2MonthlyPlFrom").value)$("fl2MonthlyPlFrom").value=today().slice(0,7)+"-01";if(!$("fl2MonthlyPlTo").value)$("fl2MonthlyPlTo").value=today();toggleFl2MonthlyPlCustom();}
      if(which==="reconciliation"){if(!$("fl2ReconTo").value)$("fl2ReconTo").value=today();if(!$("fl2ReconFrom").value)$("fl2ReconFrom").value=fl2SixMonthsAgo();loadFl2Reconciliation()}
      window.scrollTo({top:0,behavior:"smooth"});
     }
@@ -4424,6 +4425,135 @@
       setMsg("fl2MrpSalesStatus",`MRP Sales Report ready · ${from} to ${to} · ${movements.length} inventory movement rows checked. Value = recorded sale quantity × currently saved MRP; this is a read-only estimate, not bill-rate collection.`);
      }catch(e){setMsg("fl2MrpSalesStatus","MRP Sales report error: "+(e.message||String(e)));console.error("FL2 MRP Sales Report:",e);}
      finally{if(btn){btn.disabled=false;btn.textContent="↻ Generate Report";}}
+    }
+
+    function toggleFl2MonthlyPlCustom(){
+     const custom=$("fl2MonthlyPlRange")?.value==="custom";
+     $("fl2MonthlyPlFromWrap").style.display=custom?"block":"none";
+     $("fl2MonthlyPlToWrap").style.display=custom?"block":"none";
+    }
+    function fl2MonthlyPlDate(d){
+     return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+    }
+    function getFl2MonthlyPlRange(){
+     const mode=$("fl2MonthlyPlRange").value,now=new Date(),to=fl2MonthlyPlDate(now);
+     if(mode==="today")return {from:to,to};
+     if(mode==="7days"){const start=new Date(now);start.setDate(start.getDate()-6);return {from:fl2MonthlyPlDate(start),to};}
+     if(mode==="month")return {from:to.slice(0,7)+"-01",to};
+     if(mode==="year")return {from:now.getFullYear()+"-01-01",to};
+     const from=$("fl2MonthlyPlFrom").value,customTo=$("fl2MonthlyPlTo").value;
+     if(!from||!customTo||from>customTo)throw new Error("Custom Date ke liye valid From Date aur To Date select karein.");
+     return {from,to:customTo};
+    }
+    function fl2MonthlyPlManualChanged(){
+     window.fl2MonthlyPlReportData=null;
+     $("fl2PlBeerPurchase").textContent=money(num($("fl2MonthlyPlBeerPurchase").value));
+     $("fl2PlLiquorPurchase").textContent=money(num($("fl2MonthlyPlLiquorPurchase").value));
+     $("fl2MonthlyPlPdfBtn").disabled=true;
+     setMsg("fl2MonthlyPlStatus","Manual purchase value change hui hai. Updated values ke saath report dobara Generate karein.");
+    }
+    async function generateFl2MonthlyPlReport(button){
+     if(!db||!user){setMsg("fl2MonthlyPlStatus","Admin login required.");return;}
+     const btn=button||$("fl2MonthlyPlGenerate");
+     try{
+      const {from,to}=getFl2MonthlyPlRange();
+      const beerPurchase=num($("fl2MonthlyPlBeerPurchase").value),liquorPurchase=num($("fl2MonthlyPlLiquorPurchase").value);
+      if(beerPurchase<0||liquorPurchase<0)throw new Error("Purchase amount zero ya usse zyada hona chahiye.");
+      if(btn){btn.disabled=true;btn.textContent="Fetching…";}
+      setMsg("fl2MonthlyPlStatus",`Selected period ${from} to ${to}: automatic records fetch ho rahe hain…`);
+      const [movements,nightRows,counterRows,dailyCashRows,expenseRows]=await Promise.all([
+       fetchAllInventoryRows(()=>db.from("inventory_register_entries").select("product_id,entry_date,sale_qty").eq("user_id",user.id).gte("entry_date",from).lte("entry_date",to).order("entry_date")),
+       fetchAllInventoryRows(()=>db.from("night_cash_received").select("record_date,category,cash_received,online_received,rokad_received").eq("user_id",user.id).gte("record_date",from).lte("record_date",to).order("record_date")),
+       fetchAllInventoryRows(()=>db.from("inventory_day_summary").select("record_date,category,cash_received,online_received").eq("user_id",user.id).gte("record_date",from).lte("record_date",to).order("record_date")),
+       fetchAllInventoryRows(()=>db.from("daily_cash").select("record_date,credit_rokad").eq("user_id",user.id).gte("record_date",from).lte("record_date",to)),
+       fetchAllInventoryRows(()=>db.from("daily_expenses").select("expense_date,amount,category").eq("user_id",user.id).gte("expense_date",from).lte("expense_date",to).order("expense_date"))
+      ]);
+      const ids=[...new Set(movements.map(x=>String(x.product_id)).filter(Boolean))],productMap=new Map(products.map(p=>[String(p.id),p]));
+      const missing=ids.filter(id=>!productMap.has(id));
+      for(let i=0;i<missing.length;i+=300){
+       const batch=missing.slice(i,i+300);
+       const fetched=await fetchAllInventoryRows(()=>db.from("inventory_products").select("id,category,mrp").eq("user_id",user.id).in("id",batch));
+       fetched.forEach(p=>productMap.set(String(p.id),p));
+      }
+      const sale={beer:0,liquor:0},qty={beer:0,liquor:0};
+      for(const row of movements){
+       const p=productMap.get(String(row.product_id));if(!p)continue;
+       const cat=String(p.category||"").toLowerCase();if(!sale.hasOwnProperty(cat))continue;
+       const q=num(row.sale_qty);qty[cat]+=q;sale[cat]+=q*num(p.mrp);
+      }
+      const nightDates=new Set(nightRows.map(x=>String(x.record_date))),cashByDate=new Map(),fallbackByDate=new Map();
+      for(const row of nightRows){
+       const d=String(row.record_date),v=cashByDate.get(d)||{cash:0,online:0,rokad:0};
+       v.cash+=num(row.cash_received);v.online+=num(row.online_received);v.rokad+=num(row.rokad_received);cashByDate.set(d,v);
+      }
+      for(const row of counterRows){
+       const d=String(row.record_date),v=fallbackByDate.get(d)||{cash:0,online:0};
+       v.cash+=num(row.cash_received);v.online+=num(row.online_received);fallbackByDate.set(d,v);
+      }
+      const dailyRokad=new Map(dailyCashRows.map(x=>[String(x.record_date),num(x.credit_rokad)]));
+      let cash=0,online=0,rokad=0;
+      const dates=new Set([...nightDates,...fallbackByDate.keys(),...dailyRokad.keys()]);
+      for(const d of dates){
+       if(nightDates.has(d)){const v=cashByDate.get(d)||{};cash+=num(v.cash);online+=num(v.online);rokad+=num(v.rokad);}
+       else{const v=fallbackByDate.get(d)||{};cash+=num(v.cash);online+=num(v.online);rokad+=num(dailyRokad.get(d));}
+      }
+      const expenses=expenseRows.reduce((sum,x)=>sum+num(x.amount),0);
+      const totalSale=sale.beer+sale.liquor,totalReceived=cash+online+rokad+expenses;
+      const data={from,to,beerPurchase,liquorPurchase,sale,qty,cash,online,rokad,expenses,totalSale,totalReceived,records:{movements:movements.length,night:nightRows.length,counters:counterRows.length,expenses:expenseRows.length}};
+      window.fl2MonthlyPlReportData=data;
+      const values={fl2PlBeerPurchase:beerPurchase,fl2PlLiquorPurchase:liquorPurchase,fl2PlBeerSale:sale.beer,fl2PlLiquorSale:sale.liquor,fl2PlCash:cash,fl2PlOnline:online,fl2PlRokad:rokad,fl2PlExpenses:expenses,fl2PlTotalReceived:totalReceived,fl2PlTotalSale:totalSale};
+      Object.entries(values).forEach(([id,v])=>$(id).textContent=money(v));
+      $("fl2MonthlyPlPeriodLabel").textContent="Period: "+from+" to "+to+" · Sale quantities: Beer "+qty.beer.toLocaleString("en-IN")+" · Liquor "+qty.liquor.toLocaleString("en-IN");
+      $("fl2MonthlyPlRows").innerHTML=[
+       ["FL2 Purchase Value",money(beerPurchase),money(liquorPurchase)],
+       ["MRP Sale Value",money(sale.beer),money(sale.liquor)],
+       ["Cash Received",money(cash),"—"],
+       ["Online Received",money(online),"—"],
+       ["Rokad Received",money(rokad),"—"],
+       ["Expenses",money(expenses),"—"],
+       ["Total Received (Cash + Online + Rokad + Expenses)","—",money(totalReceived)],
+       ["Total MRP Sale",money(sale.beer),money(totalSale)]
+      ].map((r,i)=>`<tr${i===6?' style="font-weight:800;background:rgba(245,197,66,.09)"':""}><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join("");
+      $("fl2MonthlyPlPdfBtn").disabled=false;
+      setMsg("fl2MonthlyPlStatus",`Report ready · ${from} to ${to}. MRP sales from Inventory Register × saved MRP. Cash/Online uses Night Cash Received; Daily Counter is fallback only on dates without Night Cash. Rokad uses Night Cash or legacy Daily Cash fallback. Expenses use Expense Register. Total Received includes Expenses as requested. Existing records were only read.`);
+     }catch(e){setMsg("fl2MonthlyPlStatus","Report error: "+(e.message||String(e)));console.error("FL2 Monthly P&L:",e);}
+     finally{if(btn){btn.disabled=false;btn.textContent="Generate Report";}}
+    }
+    async function downloadFl2MonthlyPlPdf(){
+     const d=window.fl2MonthlyPlReportData;
+     if(!d){setMsg("fl2MonthlyPlStatus","Pehle Generate Report dabayein.");return;}
+     if(!window.jspdf?.jsPDF){setMsg("fl2MonthlyPlStatus","PDF library load nahi hui. Internet connection check karein.");return;}
+     const {jsPDF}=window.jspdf,doc=new jsPDF({orientation:"portrait",unit:"mm",format:"a4"});
+     await applyOfficePdfStyle(doc,"Monthly Profit & Loss Report");
+     const left=16,right=194;let y=22;
+     doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text("ABHISHEK COMPOSITE",left,y);y+=8;
+     doc.setFontSize(12);doc.text("MONTHLY PROFIT & LOSS REPORT",left,y);y+=7;
+     doc.setFont("helvetica","normal");doc.setFontSize(9);doc.text("Period: "+d.from+" to "+d.to,left,y);y+=10;
+     const rows=[
+      ["Beer FL2 Purchase Value",d.beerPurchase],
+      ["Liquor FL2 Purchase Value",d.liquorPurchase],
+      ["Beer MRP Sale",d.sale.beer],
+      ["Liquor MRP Sale",d.sale.liquor],
+      ["Total MRP Sale",d.totalSale],
+      ["Cash Received",d.cash],
+      ["Online Received",d.online],
+      ["Rokad Received",d.rokad],
+      ["Expenses",d.expenses],
+      ["Total Received (Cash + Online + Rokad + Expenses)",d.totalReceived]
+     ];
+     const rowH=10;
+     rows.forEach((r,i)=>{
+      if(y>270){doc.addPage("a4","portrait");y=20;}
+      if(i===4||i===9){doc.setFillColor(245,197,66);doc.setTextColor(15,35,55);doc.rect(left,y-6,right-left,rowH,"F");doc.setFont("helvetica","bold");}
+      else{doc.setTextColor(30,45,60);doc.setFont("helvetica",i===0||i===1?"bold":"normal");}
+      doc.setFontSize(10);doc.text(r[0],left+3,y);doc.text(officePdfNumber(r[1]),right-3,y,{align:"right"});y+=rowH;
+     });
+     y+=8;doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(90,100,110);
+     doc.text("MRP sale = recorded Inventory sale quantity × currently saved product MRP.",left,y);y+=5;
+     doc.text("Cash/Online: Night Cash Received; Daily Counter fallback only when Night Cash is absent for a date.",left,y);y+=5;
+     doc.text("Rokad: Night Cash Received, with legacy Daily Cash fallback. Expenses: Expense Register.",left,y);y+=5;
+     doc.text("Total Received includes Expenses as requested. Purchase values are manually entered.",left,y);
+     doc.save("Abhishek-Composite-Monthly-PL-"+d.from+"-to-"+d.to+".pdf");
     }
 
     async function loadFl2Reconciliation(){
