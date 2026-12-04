@@ -4214,6 +4214,26 @@
      y+=5;doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("MONTH-END SUMMARY",left,y);y+=7;doc.setFont("helvetica","normal");doc.setFontSize(10);
      const summary=[["Total Purchase Wholesale",d.purchaseWholesale],["TCS Recorded",d.purchaseTcs],["Purchase Outlay incl. TCS",d.purchaseOutlay],["Total Sales",d.saleAmount],["Cash Received",d.cash],["Online Received",d.online],["Collection Difference (Sale - Cash/Online)",d.gap],["Profit After Sales (before expenses)",d.gross],["Expenses (shown separately)",d.expenses]];
      summary.forEach(([label,value])=>{doc.text(label,left,y);doc.text(officePdfNumber(value),left+105,y);y+=6;});
+     doc.addPage("a4","landscape");y=16;
+     doc.setFont("helvetica","bold");doc.setFontSize(15);doc.text("DEPARTMENT-WISE PURCHASE, SALE & COLLECTION",left,y);y+=9;
+     doc.setFontSize(10);doc.text("Liquor and Beer are shown separately using product category and saved receipt category.",left,y);y+=10;
+     const deptX=[left,left+115,left+175],deptHeads=["Particulars","LIQUOR","BEER"];
+     doc.setFont("helvetica","bold");doc.setFontSize(10);deptHeads.forEach((h,i)=>doc.text(h,deptX[i],y));y+=7;
+     const rows=[
+      ["Purchase Wholesale",d.deptTotals.liquor.purchaseWholesale,d.deptTotals.beer.purchaseWholesale],
+      ["Purchase TCS",d.deptTotals.liquor.purchaseTcs,d.deptTotals.beer.purchaseTcs],
+      ["Total Purchase incl. TCS",d.deptTotals.liquor.purchaseOutlay,d.deptTotals.beer.purchaseOutlay],
+      ["Sale",d.deptTotals.liquor.sales,d.deptTotals.beer.sales],
+      ["Cash Received",d.deptTotals.liquor.cash,d.deptTotals.beer.cash],
+      ["Online Received",d.deptTotals.liquor.online,d.deptTotals.beer.online],
+      ["Rokad Received",d.deptTotals.liquor.rokad,d.deptTotals.beer.rokad],
+      ["Total Received (Cash + Online + Rokad)",d.deptTotals.liquor.totalReceived,d.deptTotals.beer.totalReceived]
+     ];
+     doc.setFont("helvetica","normal");doc.setFontSize(10);
+     rows.forEach((r,idx)=>{doc.setFont("helvetica",idx===2||idx===7?"bold":"normal");doc.text(r[0],deptX[0],y);doc.text(officePdfNumber(r[1]),deptX[1],y);doc.text(officePdfNumber(r[2]),deptX[2],y);y+=7;});
+     y+=5;doc.setFont("helvetica","normal");doc.setFontSize(9);
+     doc.text("Department-wise Rokad is taken from Night Cash Received. Legacy daily_cash Rokad has no department field and is not arbitrarily assigned.",left,y);y+=6;
+     doc.text("Legacy / unallocated Rokad total: "+officePdfNumber(d.legacyUnallocatedRokad||0),left,y);
      doc.save("Abhishek-Composite-Month-End-"+d.month+".pdf");
     }
 
@@ -4254,17 +4274,18 @@
       for(const x of purchaseItems){const inv=invoiceById.get(String(x.invoice_id));if(!inv)continue;const receivedDate=String(inv.receiving_date||inv.invoice_date);const k=key(receivedDate,x.product_id);invoiceItemByDateProduct.set(k,(invoiceItemByDateProduct.get(k)||0)+num(x.quantity));}
       const saleById=new Map(saleHeaders.map(x=>[String(x.id),x]));
       let actualBilledSales=0,billedCogs=0;
-      for(const x of saleItems){const sale=saleById.get(String(x.sale_id));if(!sale)continue;const k=key(sale.sale_date,x.product_id);billQty.set(k,(billQty.get(k)||0)+num(x.quantity));const amount=num(x.quantity)*num(x.sale_rate);billSales.set(k,(billSales.get(k)||0)+amount);actualBilledSales+=amount;billedCogs+=num(x.quantity)*num(productMap.get(String(x.product_id))?.wholesale_price);}
+      for(const x of saleItems){const sale=saleById.get(String(x.sale_id));if(!sale)continue;const k=key(sale.sale_date,x.product_id);billQty.set(k,(billQty.get(k)||0)+num(x.quantity));const amount=num(x.quantity)*num(x.sale_rate);billSales.set(k,(billSales.get(k)||0)+amount);actualBilledSales+=amount;billedCogs+=num(x.quantity)*num(productMap.get(String(x.product_id))?.wholesale_price);const cat=String(productMap.get(String(x.product_id))?.category||"").toLowerCase();if(deptTotals[cat])deptTotals[cat].sales+=amount;}
       let manualPurchaseCost=0,manualPurchaseTcs=0,manualPurchaseQty=0,unbilledSaleAmount=0,unbilledSaleQty=0,unbilledCogs=0;
       for(const m of movements){
        const id=String(m.product_id),p=productMap.get(id);if(!p)continue;
        const purchase=num(m.purchase_qty),sale=num(m.sale_qty),invoiceQty=invoiceItemByDateProduct.get(key(m.entry_date,id))||0,billedQtyForDay=billQty.get(key(m.entry_date,id))||0;
        const manualQty=Math.max(0,purchase-invoiceQty),looseSaleQty=Math.max(0,sale-billedQtyForDay),wh=num(p.wholesale_price),mrp=num(p.mrp);
        manualPurchaseQty+=manualQty;manualPurchaseCost+=manualQty*wh;manualPurchaseTcs+=manualQty*wh*.02;
+       const dep=deptTotals[String(p.category||"").toLowerCase()];if(dep){dep.manualWholesale+=manualQty*wh;dep.manualTcs+=manualQty*wh*.02;dep.sales+=looseSaleQty*mrp;}
        unbilledSaleQty+=looseSaleQty;unbilledSaleAmount+=looseSaleQty*mrp;unbilledCogs+=looseSaleQty*wh;
       }
       const invoiceWholesale=invoiceRows.reduce((a,x)=>a+num(x.wholesale_amount),0),invoiceTcs=invoiceRows.reduce((a,x)=>a+num(x.tcs_amount),0),invoiceOutlay=invoiceRows.reduce((a,x)=>a+num(x.total_amount_to_pay),0);
-      const deptTotals={liquor:{count:0,wholesale:0,tcs:0,total:0,mrp:0},beer:{count:0,wholesale:0,tcs:0,total:0,mrp:0}};
+      const deptTotals={liquor:{count:0,wholesale:0,tcs:0,total:0,mrp:0,manualWholesale:0,manualTcs:0,sales:0,cash:0,online:0,rokad:0},beer:{count:0,wholesale:0,tcs:0,total:0,mrp:0,manualWholesale:0,manualTcs:0,sales:0,cash:0,online:0,rokad:0}};
       for(const inv of invoiceRows){const cat=String(inv.category||"").toLowerCase();if(!deptTotals[cat])continue;const d=deptTotals[cat];d.count++;d.wholesale+=num(inv.wholesale_amount);d.tcs+=num(inv.tcs_amount);d.total+=num(inv.total_amount_to_pay);d.mrp+=num(inv.mrp_total);}
       $("fl2MonthDeptRows").innerHTML=["liquor","beer"].map(cat=>{const d=deptTotals[cat];return `<tr><td><b>${cat==="liquor"?"LIQUOR":"BEER"}</b></td><td>${d.count}</td><td>${money(d.wholesale)}</td><td>${money(d.tcs)}</td><td>${money(d.total)}</td><td>${money(d.mrp)}</td></tr>`}).join("");
       const {data:statementRows,error:statementError}=await db.from("purchase_statement_reconciliation").select("category,statement_amount").eq("user_id",user.id).eq("report_month",from);
@@ -4278,13 +4299,14 @@
       const saleAmount=actualBilledSales+unbilledSaleAmount,cogs=billedCogs+unbilledCogs,gross=saleAmount-cogs;
       const expenses=expenseRows.reduce((a,x)=>a+num(x.amount),0),net=gross;
       const nightDates=new Set(nightRows.map(x=>String(x.record_date))),cashByDate=new Map(),counterByDate=new Map(),rokadByDate=new Map(dailyCashRows.map(x=>[String(x.record_date),num(x.credit_rokad)]));
-      for(const x of nightRows){const d=String(x.record_date),v=cashByDate.get(d)||{cash:0,online:0,rokad:0};v.cash+=num(x.cash_received);v.online+=num(x.online_received);v.rokad+=num(x.rokad_received);cashByDate.set(d,v);}
-      for(const x of counterRows){const d=String(x.record_date),v=counterByDate.get(d)||{cash:0,online:0};v.cash+=num(x.cash_received);v.online+=num(x.online_received);counterByDate.set(d,v);}
+      for(const x of nightRows){const d=String(x.record_date),cat=String(x.category||"").toLowerCase(),v=cashByDate.get(d)||{cash:0,online:0,rokad:0};v.cash+=num(x.cash_received);v.online+=num(x.online_received);v.rokad+=num(x.rokad_received);cashByDate.set(d,v);if(deptTotals[cat]){deptTotals[cat].cash+=num(x.cash_received);deptTotals[cat].online+=num(x.online_received);deptTotals[cat].rokad+=num(x.rokad_received);}}
+      for(const x of counterRows){const d=String(x.record_date),cat=String(x.category||"").toLowerCase(),v=counterByDate.get(d)||{cash:0,online:0};v.cash+=num(x.cash_received);v.online+=num(x.online_received);counterByDate.set(d,v);if(!nightDates.has(d)&&deptTotals[cat]){deptTotals[cat].cash+=num(x.cash_received);deptTotals[cat].online+=num(x.online_received);}}
       let cash=0,online=0,rokad=0;
       const allCashDates=new Set([...nightDates,...counterByDate.keys(),...rokadByDate.keys()]);
       for(const d of allCashDates){if(nightDates.has(d)){const v=cashByDate.get(d)||{};cash+=num(v.cash);online+=num(v.online);rokad+=num(v.rokad);}else{const v=counterByDate.get(d)||{};cash+=num(v.cash);online+=num(v.online);rokad+=num(rokadByDate.get(d));}}
       const gap=saleAmount-cash-online,received=cash+online,netAfterCollection=received-expenses;
-      Object.assign(window.fl2MonthCloseData,{saleAmount,cash,online,expenses,gross,received,gap,rokad,purchaseWholesale,purchaseTcs,purchaseOutlay});
+      for(const cat of ["liquor","beer"]){const dep=deptTotals[cat];dep.purchaseWholesale=dep.wholesale+dep.manualWholesale;dep.purchaseTcs=dep.tcs+dep.manualTcs;dep.purchaseOutlay=dep.purchaseWholesale+dep.purchaseTcs;dep.totalReceived=dep.cash+dep.online+dep.rokad;}
+      Object.assign(window.fl2MonthCloseData,{saleAmount,cash,online,expenses,gross,received,gap,rokad,purchaseWholesale,purchaseTcs,purchaseOutlay,legacyUnallocatedRokad:rokadByDate.size?[...rokadByDate.values()].reduce((a,v)=>a+v,0):0});
       const vals={mcPurchase:money(purchaseWholesale),mcTcs:money(purchaseTcs),mcOutlay:money(purchaseOutlay),mcSales:money(saleAmount),mcCash:money(cash),mcOnline:money(online),mcGap:money(gap),mcGross:money(gross),mcExpenses:money(expenses),mcNet:money(net)};
       Object.entries(vals).forEach(([id,value])=>{if($(id))$(id).textContent=value;});
       const gapLabel=gap>0.01?"Collection shortfall":gap<-.01?"Extra collection / advance":"Matched";
