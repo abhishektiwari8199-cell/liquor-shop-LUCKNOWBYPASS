@@ -4308,7 +4308,7 @@
       const deptTotals={liquor:{count:0,wholesale:0,tcs:0,total:0,mrp:0,manualWholesale:0,manualTcs:0,sales:0,cash:0,online:0,rokad:0},beer:{count:0,wholesale:0,tcs:0,total:0,mrp:0,manualWholesale:0,manualTcs:0,sales:0,cash:0,online:0,rokad:0}};
       var purchaseWholesale=0,purchaseTcs=0,purchaseOutlay=0;
       const [invoiceRows,movements,expenseRows,nightRows,counterRows,dailyCashRows,saleHeaders]=await Promise.all([
-       fetchAllInventoryRows(()=>db.from("purchase_invoices").select("id,category,invoice_date,receiving_date,wholesale_amount,tcs_amount,total_amount_to_pay,mrp_total").eq("user_id",user.id).gte("invoice_date",from).lte("invoice_date",to).order("invoice_date")),
+       fetchAllInventoryRows(()=>db.from("purchase_invoices").select("id,category,invoice_date,receiving_date,wholesale_amount,tcs_amount,total_amount_to_pay,fl2_recorded_payable_amount,mrp_total").eq("user_id",user.id).gte("invoice_date",from).lte("invoice_date",to).order("invoice_date")),
        fetchAllInventoryRows(()=>db.from("inventory_register_entries").select("product_id,entry_date,purchase_qty,sale_qty").eq("user_id",user.id).gte("entry_date",from).lte("entry_date",to).order("entry_date")),
        fetchAllInventoryRows(()=>db.from("daily_expenses").select("expense_date,amount,category").eq("user_id",user.id).gte("expense_date",from).lte("expense_date",to).order("expense_date")),
        fetchAllInventoryRows(()=>db.from("night_cash_received").select("record_date,category,cash_received,online_received,rokad_received").eq("user_id",user.id).gte("record_date",from).lte("record_date",to).order("record_date")),
@@ -4344,8 +4344,8 @@
        const dep=deptTotals[String(p.category||"").toLowerCase()];if(dep){dep.manualWholesale+=manualQty*wh;dep.manualTcs+=manualQty*wh*.02;dep.sales+=looseSaleQty*mrp;}
        unbilledSaleQty+=looseSaleQty;unbilledSaleAmount+=looseSaleQty*mrp;unbilledCogs+=looseSaleQty*wh;
       }
-      const invoiceWholesale=invoiceRows.reduce((a,x)=>a+num(x.wholesale_amount),0),invoiceTcs=invoiceRows.reduce((a,x)=>a+num(x.tcs_amount),0),invoiceOutlay=invoiceRows.reduce((a,x)=>a+num(x.total_amount_to_pay),0);
-      for(const inv of invoiceRows){const cat=String(inv.category||"").toLowerCase();if(!deptTotals[cat])continue;const d=deptTotals[cat];d.count++;d.wholesale+=num(inv.wholesale_amount);d.tcs+=num(inv.tcs_amount);d.total+=num(inv.total_amount_to_pay);d.mrp+=num(inv.mrp_total);}
+      const invoiceWholesale=invoiceRows.reduce((a,x)=>a+num(x.wholesale_amount),0),invoiceTcs=invoiceRows.reduce((a,x)=>a+(x.tcs_amount!=null?num(x.tcs_amount):num(x.wholesale_amount)*.02),0),invoiceOutlay=invoiceRows.reduce((a,x)=>a+(x.fl2_recorded_payable_amount!=null?num(x.fl2_recorded_payable_amount):(x.total_amount_to_pay!=null?num(x.total_amount_to_pay):num(x.wholesale_amount)+(x.tcs_amount!=null?num(x.tcs_amount):num(x.wholesale_amount)*.02))),0);
+      for(const inv of invoiceRows){const cat=String(inv.category||"").toLowerCase();if(!deptTotals[cat])continue;const d=deptTotals[cat];d.count++;d.wholesale+=num(inv.wholesale_amount);d.tcs+=inv.tcs_amount!=null?num(inv.tcs_amount):num(inv.wholesale_amount)*.02;d.total+=inv.fl2_recorded_payable_amount!=null?num(inv.fl2_recorded_payable_amount):(inv.total_amount_to_pay!=null?num(inv.total_amount_to_pay):num(inv.wholesale_amount)+(inv.tcs_amount!=null?num(inv.tcs_amount):num(inv.wholesale_amount)*.02));d.mrp+=num(inv.mrp_total);}
       $("fl2MonthDeptRows").innerHTML=["liquor","beer"].map(cat=>{const d=deptTotals[cat];return `<tr><td><b>${cat==="liquor"?"LIQUOR":"BEER"}</b></td><td>${d.count}</td><td>${money(d.wholesale)}</td><td>${money(d.tcs)}</td><td>${money(d.total)}</td><td>${money(d.mrp)}</td></tr>`}).join("");
       const {data:statementRows,error:statementError}=await db.from("purchase_statement_reconciliation").select("category,statement_amount").eq("user_id",user.id).eq("report_month",from);
       if(statementError)throw statementError;
@@ -4520,7 +4520,7 @@
       const totalSale=sale.beer+sale.liquor,totalReceived=cash+online+rokad+expenses;
       const data={from,to,beerPurchase,liquorPurchase,sale,qty,cash,online,rokad,expenses,totalSale,totalReceived,records:{movements:movements.length,night:nightRows.length,counters:counterRows.length,expenses:expenseRows.length}};
       window.fl2MonthlyPlReportData=data;
-      const values={fl2PlBeerPurchase:beerPurchase,fl2PlLiquorPurchase:liquorPurchase,fl2PlBeerSale:sale.beer,fl2PlLiquorSale:sale.liquor,fl2PlCash:cash,fl2PlOnline:online,fl2PlRokad:rokad,fl2PlExpenses:expenses,fl2PlTotalReceived:totalReceived,fl2PlTotalSale:totalSale};
+      const values={fl2PlBeerPurchaseValue:beerPurchase,fl2PlLiquorPurchaseValue:liquorPurchase,fl2PlBeerSale:sale.beer,fl2PlLiquorSale:sale.liquor,fl2PlCash:cash,fl2PlOnline:online,fl2PlRokad:rokad,fl2PlExpenses:expenses,fl2PlTotalReceived:totalReceived,fl2PlTotalSale:totalSale};
       Object.entries(values).forEach(([id,v])=>$(id).textContent=money(v));
       $("fl2MonthlyPlPeriodLabel").textContent="Period: "+from+" to "+to+" · Sale quantities: Beer "+qty.beer.toLocaleString("en-IN")+" · Liquor "+qty.liquor.toLocaleString("en-IN");
       $("fl2MonthlyPlRows").innerHTML=[
