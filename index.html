@@ -4113,6 +4113,41 @@
      }
     }
 
+    async function fl2OpenInvoiceItemEditor(invoiceId,button){
+     if(!db||!user||!invoiceId)return;
+     if(button){button.disabled=true;button.textContent="Loading…";}
+     try{
+      const [invoiceResult,items]=await Promise.all([
+       db.from("purchase_invoices").select("id,invoice_number,category").eq("id",invoiceId).eq("user_id",user.id).single(),
+       fetchAllInventoryRows(()=>db.from("purchase_items").select("id,product_id,quantity,purchase_rate").eq("invoice_id",invoiceId).eq("user_id",user.id))
+      ]);
+      if(invoiceResult.error)throw invoiceResult.error;
+      const inv=invoiceResult.data;
+      if(!items.length)throw new Error("Is invoice mein editable purchase items nahi mile.");
+      const opts=orderedProductsByOwnerSequence(products.filter(p=>String(p.category||"").toLowerCase()===String(inv.category||"").toLowerCase()||String(inv.category||"").toLowerCase()==="mixed"));
+      const rows=items.map(item=>{
+       const current=products.find(p=>String(p.id)===String(item.product_id));
+       return `<div class="panel glass" style="margin:8px 0;padding:12px"><div style="font-weight:700;margin-bottom:6px">${safe(current?.brand_name||"Unknown")} · ${safe(current?.size||"")}</div><div class="form-grid" style="grid-template-columns:minmax(220px,1fr) auto;align-items:end"><label>Correct Brand / Size<select id="fl2EditItem_${item.id}">${opts.map(p=>`<option value="${safe(p.id)}" ${String(p.id)===String(item.product_id)?"selected":""}>${safe(p.brand_name)} · ${safe(p.size)}</option>`).join("")}</select></label><div><small class="muted">Qty ${num(item.quantity)} · Rate ${money(item.purchase_rate)}</small><button class="btn" style="display:block;margin-top:6px" type="button" onclick="fl2SaveInvoiceItemProduct('${invoiceId}','${item.id}',this)">Save Brand</button></div></div></div>`;
+      }).join("");
+      const panel=document.createElement("div");panel.id="fl2InvoiceEditModal";panel.className="panel glass";panel.style.cssText="position:fixed;z-index:99999;inset:8% 5%;overflow:auto;background:#071a2c;border:1px solid #f5c542;padding:18px;box-shadow:0 20px 80px #000b";
+      panel.innerHTML=`<div class="section-head"><div><h3>Edit Invoice Brands — ${safe(inv.invoice_number)}</h3><p>Sirf brand/size mapping badlegi. Quantity, rates, invoice total aur sales nahi badlenge.</p></div><button class="btn secondary" type="button" onclick="document.getElementById('fl2InvoiceEditModal')?.remove()">Close</button></div><div id="fl2InvoiceEditRows">${rows}</div><div class="status" id="fl2InvoiceEditStatus">Har galat brand ke saamne sahi brand select karke Save Brand dabayein.</div>`;
+      document.getElementById("fl2InvoiceEditModal")?.remove();document.body.appendChild(panel);
+     }catch(e){setMsg("fl2PurchaseHistoryMsg","Edit window nahi khuli: "+(e.message||String(e)));}
+     finally{if(button){button.disabled=false;button.textContent="Edit Invoice / Brand";}}
+    }
+    async function fl2SaveInvoiceItemProduct(invoiceId,itemId,button){
+     const select=$("fl2EditItem_"+itemId),newProductId=select?.value;
+     if(!newProductId||!confirm("Is invoice line ka brand/size mapping update karna hai? Quantity aur price same rahenge."))return;
+     if(button){button.disabled=true;button.textContent="Saving…";}
+     try{
+      const {data,error}=await db.rpc("fl2_update_invoice_item_product",{p_invoice_id:invoiceId,p_item_id:itemId,p_new_product_id:newProductId});
+      if(error)throw error;if(!data?.success)throw new Error("Update confirmation missing");
+      setMsg("fl2InvoiceEditStatus",data.unchanged?"Ye brand pehle se selected hai.":"Brand mapping update ho gayi. Quantity/rate unchanged.");
+      await loadProducts();await refresh();await loadFl2PurchaseHistory();
+      setMsg("fl2InvoiceEditStatus","Saved successfully. Invoice, stock receipt aur mapped brand refresh ho gaye.");
+     }catch(e){setMsg("fl2InvoiceEditStatus","Save nahi hua: "+(e.message||String(e))+". Data safety ke liye update roka gaya.");}
+     finally{if(button){button.disabled=false;button.textContent="Save Brand";}}
+    }
     async function fl2DeletePurchaseInvoice(id,button){
      if(!id||!db||!user)return;
      const row=button?.closest("tr"),invoiceNo=row?.querySelector("td:nth-child(2) b")?.textContent||"this invoice";
