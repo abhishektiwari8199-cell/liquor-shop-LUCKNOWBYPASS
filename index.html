@@ -4246,6 +4246,7 @@
      if(btn){btn.disabled=true;btn.textContent="Generating…";}
      setMsg("fl2MonthCloseStatus",`Loading ${fl2MonthLabel(month)} invoices, sales, cash aur expenses…`);
      try{
+      const deptTotals={liquor:{count:0,wholesale:0,tcs:0,total:0,mrp:0,manualWholesale:0,manualTcs:0,sales:0,cash:0,online:0,rokad:0},beer:{count:0,wholesale:0,tcs:0,total:0,mrp:0,manualWholesale:0,manualTcs:0,sales:0,cash:0,online:0,rokad:0}};
       var purchaseWholesale=0,purchaseTcs=0,purchaseOutlay=0;
       const [invoiceRows,movements,expenseRows,nightRows,counterRows,dailyCashRows,saleHeaders]=await Promise.all([
        fetchAllInventoryRows(()=>db.from("purchase_invoices").select("id,category,invoice_date,receiving_date,wholesale_amount,tcs_amount,total_amount_to_pay,mrp_total").eq("user_id",user.id).gte("invoice_date",from).lte("invoice_date",to).order("invoice_date")),
@@ -4268,7 +4269,6 @@
        const batch=missing.slice(i,i+300),r=await fetchAllInventoryRows(()=>db.from("inventory_products").select("id,category,brand_name,size,mrp,wholesale_price").eq("user_id",user.id).in("id",batch));
        r.forEach(p=>productMap.set(String(p.id),p));
       }
-      const deptTotals={liquor:{count:0,wholesale:0,tcs:0,total:0,mrp:0,manualWholesale:0,manualTcs:0,sales:0,cash:0,online:0,rokad:0},beer:{count:0,wholesale:0,tcs:0,total:0,mrp:0,manualWholesale:0,manualTcs:0,sales:0,cash:0,online:0,rokad:0}};
       const key=(date,id)=>String(date)+"|"+String(id),invQty=new Map(),billQty=new Map(),billSales=new Map();
       const invoiceById=new Map(invoiceRows.map(x=>[String(x.id),x]));
       const invoiceItemByDateProduct=new Map();
