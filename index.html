@@ -4203,7 +4203,7 @@
      doc.setFont("helvetica","normal");doc.setFontSize(10);doc.text("Period: "+d.from+" to "+d.to,left,y);y+=9;
      doc.setFont("helvetica","bold");doc.setFontSize(12);doc.text("DEPARTMENT-WISE PURCHASE",left,y);y+=7;
      const cols=[left,left+40,left+75,left+125,left+165,left+210];
-     const headers=["Department","Invoices","Wholesale","TCS","Total with TCS","Invoice MRP"];
+     let headers=["Department","Invoices","Wholesale","TCS","Total with TCS","Invoice MRP"];
      doc.setFontSize(9);doc.setFont("helvetica","bold");headers.forEach((h,i)=>doc.text(h,cols[i],y));y+=6;
      doc.setFont("helvetica","normal");
      ["liquor","beer"].forEach(cat=>{const v=d.deptTotals[cat],vals=[cat.toUpperCase(),String(v.count),officePdfNumber(v.wholesale),officePdfNumber(v.tcs),officePdfNumber(v.total),officePdfNumber(v.mrp)];vals.forEach((v,i)=>doc.text(v,cols[i],y));y+=7;});
