@@ -1022,6 +1022,28 @@
         </div>
         <div class="status" id="fl2ManualPlStatus">Amounts enter karte hi total automatic calculate hoga. Save ya database update abhi enabled nahi hai.</div>
        </div>
+       <div class="panel glass" id="fl2MrpSalesReport" style="margin:16px 0;border:1px solid #f5c54288;background:linear-gradient(120deg,#173b5d,#102941);min-width:0;overflow:hidden">
+        <div class="section-head" style="margin:0 0 12px;align-items:flex-start">
+         <div style="min-width:0;flex:1"><span class="tag">AUTO CALCULATED · MRP SALES</span><h3 style="margin-top:8px">Beer &amp; Liquor MRP Sales Report</h3><p>Date-wise Inventory sale quantity × currently saved product MRP. Select a period and generate the report.</p></div>
+        </div>
+        <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));align-items:end">
+         <label>Date Range<select id="fl2MrpSalesRange" onchange="toggleFl2MrpCustomDates()"><option value="today">Today</option><option value="7days">Last 7 Days</option><option value="month">This Month</option><option value="year">This Year</option><option value="custom">Custom Date</option></select></label>
+         <label id="fl2MrpFromWrap" style="display:none">From Date<input type="date" id="fl2MrpFrom"></label>
+         <label id="fl2MrpToWrap" style="display:none">To Date<input type="date" id="fl2MrpTo"></label>
+         <div style="align-self:end"><button class="btn full" id="fl2MrpGenerateBtn" type="button" onclick="generateFl2MrpSalesReport(this)">↻ Generate Report</button></div>
+        </div>
+        <div class="kpis" style="margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));min-width:0">
+         <div class="kpi glass" style="min-width:0"><small>BEER MRP SALE</small><strong id="fl2MrpBeerSale" style="overflow-wrap:anywhere">₹0.00</strong></div>
+         <div class="kpi glass" style="min-width:0"><small>LIQUOR MRP SALE</small><strong id="fl2MrpLiquorSale" style="overflow-wrap:anywhere">₹0.00</strong></div>
+         <div class="kpi glass" style="min-width:0;border-color:#f5c54288"><small>TOTAL MRP SALE</small><strong id="fl2MrpTotalSale" style="overflow-wrap:anywhere">₹0.00</strong></div>
+        </div>
+        <div class="table-wrap" style="margin-top:14px;max-width:100%;overflow-x:auto">
+         <table style="width:100%;min-width:520px;table-layout:fixed"><thead><tr><th style="width:24%">Department</th><th style="width:25%">Sale Quantity</th><th style="width:25%">MRP Sale Value</th><th style="width:26%">Calculation Basis</th></tr></thead>
+          <tbody id="fl2MrpSalesRows"><tr><td colspan="4" class="empty">Select date range and click Generate Report.</td></tr></tbody>
+         </table>
+        </div>
+        <div class="status" id="fl2MrpSalesStatus">Report generate karne par Beer aur Liquor ki MRP sale alag-alag aur combined total yahan dikhega. Existing inventory / sales data is read-only.</div>
+       </div>
        <div class="panel" style="margin:16px 0;border:1px solid #f5c54288;background:linear-gradient(120deg,#173b5d,#102941)">
         <div class="section-head" style="margin:0 0 12px"><div><h3>📅 Month-End Cash &amp; Profit Reconciliation</h3><p>Poore mahine ka maal, TCS, sale, collections aur expenses ka hisaab — kya sale ke hisaab se paisa receive hua?</p></div><span class="tag">MONTH CLOSE</span></div>
         <div class="form-grid" style="grid-template-columns:minmax(180px,260px) auto;align-items:end">
@@ -4347,6 +4369,61 @@
      $("fl2ManualPlGrandTotal").textContent=money(total);
      const month=$("fl2ManualPlMonth")?.value||"Month not selected";
      setMsg("fl2ManualPlStatus",month+" · Total of Beer FL2, Liquor FL2, Cash, Online and Rokad amounts: "+money(total)+". This is a manual preview only; nothing has been saved.");
+    }
+
+    function toggleFl2MrpCustomDates(){
+     const custom=$("fl2MrpSalesRange")?.value==="custom";
+     $("fl2MrpFromWrap").style.display=custom?"block":"none";
+     $("fl2MrpToWrap").style.display=custom?"block":"none";
+    }
+    function fl2MrpLocalDate(d){
+     return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+    }
+    function getFl2MrpSalesDateRange(){
+     const mode=$("fl2MrpSalesRange").value,now=new Date(),to=fl2MrpLocalDate(now);
+     if(mode==="today")return {from:to,to};
+     if(mode==="7days"){const start=new Date(now);start.setDate(start.getDate()-6);return {from:fl2MrpLocalDate(start),to};}
+     if(mode==="month")return {from:to.slice(0,7)+"-01",to};
+     if(mode==="year")return {from:now.getFullYear()+"-01-01",to};
+     const from=$("fl2MrpFrom").value,customTo=$("fl2MrpTo").value;
+     if(!from||!customTo||from>customTo)throw new Error("Custom Date ke liye valid From Date aur To Date select karein.");
+     return {from,to:customTo};
+    }
+    async function generateFl2MrpSalesReport(button){
+     if(!db||!user){setMsg("fl2MrpSalesStatus","Admin login required.");return;}
+     const btn=button||$("fl2MrpGenerateBtn");
+     try{
+      const {from,to}=getFl2MrpSalesDateRange();
+      if(btn){btn.disabled=true;btn.textContent="Generating…";}
+      setMsg("fl2MrpSalesStatus",`Loading MRP sales from ${from} to ${to}…`);
+      const movements=await fetchAllInventoryRows(()=>db.from("inventory_register_entries").select("product_id,entry_date,sale_qty").eq("user_id",user.id).gte("entry_date",from).lte("entry_date",to).order("entry_date"));
+      const ids=[...new Set(movements.map(x=>String(x.product_id)).filter(Boolean))];
+      const productMap=new Map(products.map(p=>[String(p.id),p]));
+      const missing=ids.filter(id=>!productMap.has(id));
+      for(let i=0;i<missing.length;i+=300){
+       const batch=missing.slice(i,i+300);
+       const rows=await fetchAllInventoryRows(()=>db.from("inventory_products").select("id,category,mrp").eq("user_id",user.id).in("id",batch));
+       rows.forEach(p=>productMap.set(String(p.id),p));
+      }
+      const totals={beer:{qty:0,value:0,rows:0},liquor:{qty:0,value:0,rows:0}};
+      for(const row of movements){
+       const p=productMap.get(String(row.product_id));if(!p)continue;
+       const cat=String(p.category||"").toLowerCase();if(!totals[cat])continue;
+       const qty=num(row.sale_qty),mrp=num(p.mrp);
+       totals[cat].qty+=qty;totals[cat].value+=qty*mrp;if(qty)totals[cat].rows++;
+      }
+      const total=totals.beer.value+totals.liquor.value;
+      $("fl2MrpBeerSale").textContent=money(totals.beer.value);
+      $("fl2MrpLiquorSale").textContent=money(totals.liquor.value);
+      $("fl2MrpTotalSale").textContent=money(total);
+      $("fl2MrpSalesRows").innerHTML=[
+       ["BEER",totals.beer.qty,totals.beer.value,"Sale Qty × Saved MRP"],
+       ["LIQUOR",totals.liquor.qty,totals.liquor.value,"Sale Qty × Saved MRP"],
+       ["TOTAL",totals.beer.qty+totals.liquor.qty,total,"Beer + Liquor"]
+      ].map((x,i)=>`<tr${i===2?' style="font-weight:800;background:rgba(245,197,66,.09)"':""}><td>${x[0]}</td><td>${num(x[1]).toLocaleString("en-IN",{maximumFractionDigits:2})}</td><td>${money(x[2])}</td><td>${x[3]}</td></tr>`).join("");
+      setMsg("fl2MrpSalesStatus",`MRP Sales Report ready · ${from} to ${to} · ${movements.length} inventory movement rows checked. Value = recorded sale quantity × currently saved MRP; this is a read-only estimate, not bill-rate collection.`);
+     }catch(e){setMsg("fl2MrpSalesStatus","MRP Sales report error: "+(e.message||String(e)));console.error("FL2 MRP Sales Report:",e);}
+     finally{if(btn){btn.disabled=false;btn.textContent="↻ Generate Report";}}
     }
 
     async function loadFl2Reconciliation(){
