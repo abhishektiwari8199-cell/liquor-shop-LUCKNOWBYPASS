@@ -938,19 +938,6 @@
         </table>
        </div>
        <div class="status" id="fl2MonthlyPlStatus">Automatic data will load from Inventory Register, Night Cash Received / Daily Counter fallback, Daily Cash and Expense Register. Existing records will not be edited.</div>
-      </div>
-      <div id="fl2InvoicePanel" class="panel glass">
-       <div class="section-head" style="margin-top:0"><div><h3>Manual FL2 Invoice Entry</h3><p>One invoice line per brand; add another line for another brand.</p></div><button class="btn secondary" type="button" onclick="fl2Tab('home')">← FL2 Home</button></div>
-       <div class="form-grid">
-        <label>Invoice date<input type="date" id="fl2Date"></label>
-        <label>Invoice number<input type="text" id="fl2InvoiceNo" placeholder="Enter invoice number"></label>
-        <label>Category<select id="fl2Category" onchange="fl2FillBrands()"><option value="liquor">Liquor</option><option value="beer">Beer</option></select></label>
-        <label>Brand / Product<select id="fl2Product" onchange="fl2InvoiceRateFill()"></select></label>
-        <label>Quantity<input type="number" id="fl2Qty" min="0.01" step="0.01" placeholder="Enter quantity"></label>
-        <label>Per bottle wholesale price (₹)<input type="number" id="fl2Wholesale" min="0" step="0.01" placeholder="0.00"></label>
-        <label>Per bottle MRP (₹)<input type="number" id="fl2Mrp" min="0" step="0.01" placeholder="0.00"></label>
-        <label>Invoice line total (₹)<input type="text" id="fl2LineTotal" readonly value="₹0.00"></label>
-       </div>
        <div class="panel glass" style="margin-top:18px;padding:16px;border:1px solid #f5c54266">
         <span class="tag">MANUAL CHECK — SEPARATE FROM AUTO REPORT</span>
         <h3 style="margin:10px 0 5px">Manual Purchase Entry &amp; Difference</h3>
@@ -1039,6 +1026,19 @@
       </div>
       <div id="fl2ReportPanel" class="panel glass" style="display:none">
        <div class="section-head" style="margin-top:0"><div><h3>FL2 Invoice Report</h3><p>Filter saved invoice lines by date, brand and category.</p></div><button class="btn secondary" type="button" onclick="fl2Tab('home')">← FL2 Home</button></div>
+      </div>
+      <div id="fl2InvoicePanel" class="panel glass">
+       <div class="section-head" style="margin-top:0"><div><h3>Manual FL2 Invoice Entry</h3><p>One invoice line per brand; add another line for another brand.</p></div><button class="btn secondary" type="button" onclick="fl2Tab('home')">← FL2 Home</button></div>
+       <div class="form-grid">
+        <label>Invoice date<input type="date" id="fl2Date"></label>
+        <label>Invoice number<input type="text" id="fl2InvoiceNo" placeholder="Enter invoice number"></label>
+        <label>Category<select id="fl2Category" onchange="fl2FillBrands()"><option value="liquor">Liquor</option><option value="beer">Beer</option></select></label>
+        <label>Brand / Product<select id="fl2Product" onchange="fl2InvoiceRateFill()"></select></label>
+        <label>Quantity<input type="number" id="fl2Qty" min="0.01" step="0.01" placeholder="Enter quantity"></label>
+        <label>Per bottle wholesale price (₹)<input type="number" id="fl2Wholesale" min="0" step="0.01" placeholder="0.00"></label>
+        <label>Per bottle MRP (₹)<input type="number" id="fl2Mrp" min="0" step="0.01" placeholder="0.00"></label>
+        <label>Invoice line total (₹)<input type="text" id="fl2LineTotal" readonly value="₹0.00"></label>
+       </div>
        <div class="form-grid">
         <label>Date from<input type="date" id="fl2From"></label><label>Date to<input type="date" id="fl2To"></label>
         <label>Category<select id="fl2FilterCategory"><option value="all">Liquor & Beer</option><option value="liquor">Liquor</option><option value="beer">Beer</option></select></label>
