@@ -4558,6 +4558,7 @@
      if(mode==="today")return {from:to,to};
      if(mode==="7days"){const start=new Date(now);start.setDate(start.getDate()-6);return {from:fl2MonthlyPlDate(start),to};}
      if(mode==="month")return {from:to.slice(0,7)+"-01",to};
+     if(mode==="lastmonth"){const first=new Date(now.getFullYear(),now.getMonth()-1,1),last=new Date(now.getFullYear(),now.getMonth(),0);return {from:fl2MonthlyPlDate(first),to:fl2MonthlyPlDate(last)};}
      if(mode==="year")return {from:now.getFullYear()+"-01-01",to};
      const from=$("fl2MonthlyPlFrom").value,customTo=$("fl2MonthlyPlTo").value;
      if(!from||!customTo||from>customTo)throw new Error("Custom Date ke liye valid From Date aur To Date select karein.");
