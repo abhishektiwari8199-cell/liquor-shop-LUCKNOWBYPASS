@@ -995,7 +995,7 @@
        <div class="section-head" style="margin-top:0"><div><h3>FL2 Invoice Report</h3><p>Filter saved invoice lines by date, brand and category.</p></div><button class="btn secondary" type="button" onclick="fl2Tab('home')">← FL2 Home</button></div>
       </div>
       <div id="fl2InvoicePanel" class="panel glass">
-       <div class="section-head" style="margin-top:0"><div><h3>Manual FL2 Invoice Entry</h3><p>One invoice line per brand; add another line for another brand.</p></div><button class="btn secondary" type="button" onclick="fl2Tab('home')">← FL2 Home</button></div>
+       <div class="section-head" style="margin-top:0"><div><h3>Purchase Department — QR Scan &amp; History</h3><p>Scan Excise Transport Pass, confirm received brand-wise quantities, and review date-wise purchase history below.</p></div><button class="btn secondary" type="button" onclick="fl2Tab('home')">← FL2 Home</button></div>
 <div class="panel" style="margin:12px 0;background:rgba(245,197,66,.08);border:1px solid rgba(245,197,66,.28)">
         <div class="toolbar"><div><b>📷 Excise Transport Pass QR</b><div class="muted" style="font-size:11px;margin-top:4px">Excise Transport Pass QR scan karein. Header, supplier, brand, size, cases, dispatched bottles aur wholesale rate fetch honge. Review ke baad ek click se purchase + stock receive hoga.</div></div><div><button class="btn" type="button" onclick="fl2StartExciseScanner()">Scan QR</button> <button class="btn secondary" type="button" onclick="fl2StopExciseScanner()">Stop</button></div></div>
         <div class="form-grid" style="margin-top:12px;grid-template-columns:minmax(220px,1fr) auto;align-items:end">
@@ -4104,7 +4104,7 @@
     function fl2RenderPurchaseKpis(records){
      const liquor=records.filter(x=>String(x.category||"").toLowerCase()==="liquor"),beer=records.filter(x=>String(x.category||"").toLowerCase()==="beer");
      const sum=(rows,key)=>rows.reduce((a,x)=>a+num(x[key]),0);
-     const cards=[["Invoices",records.length.toLocaleString("en-IN")],["Liquor Wholesale",money(sum(liquor,"wholesale"))],["Beer Wholesale",money(sum(beer,"wholesale"))],["Liquor Approx. MRP Value",money(sum(liquor,"mrp"))],["Beer Approx. MRP Value",money(sum(beer,"mrp"))],["Total TCS",money(sum(records,"tcs"))]];
+     const cards=[["Invoices",records.length.toLocaleString("en-IN")],["Liquor Wholesale",money(sum(liquor,"wholesale"))],["Beer Wholesale",money(sum(beer,"wholesale"))],["Liquor Approx. MRP Sale Potential",money(sum(liquor,"mrp"))],["Beer Approx. MRP Sale Potential",money(sum(beer,"mrp"))],["Total TCS",money(sum(records,"tcs"))]];
      $("fl2PurchaseKpis").innerHTML=cards.map(x=>'<div class="kpi glass"><span>'+x[0]+'</span><b>'+x[1]+'</b></div>').join("");
     }
     async function fl2EditRecordedPayable(id,currentValue,button){
