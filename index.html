@@ -945,7 +945,9 @@
         <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));align-items:end">
          <label>Manual Beer Purchase Total (₹)<input type="number" id="fl2MonthlyPlBeerPurchase" min="0" step="0.01" inputmode="decimal" placeholder="Enter manual Beer total" oninput="fl2MonthlyPlManualChanged()"></label>
          <label>Manual Liquor Purchase Total (₹)<input type="number" id="fl2MonthlyPlLiquorPurchase" min="0" step="0.01" inputmode="decimal" placeholder="Enter manual Liquor total" oninput="fl2MonthlyPlManualChanged()"></label>
+         <div style="align-self:end"><button class="btn full" id="fl2MonthlyPlSaveManual" type="button" onclick="saveFl2MonthlyPlManualEntry(this)">Save Monthly Entry</button></div>
         </div>
+        <div class="status" id="fl2MonthlyPlManualSaveStatus" style="margin-top:10px">Select a period, enter both amounts and save. Saved entries can be loaded again by selecting the same period.</div>
         <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));margin-top:12px">
          <div class="kpi glass"><small>BEER DIFFERENCE</small><strong id="fl2PlBeerDifference">—</strong></div>
          <div class="kpi glass"><small>LIQUOR DIFFERENCE</small><strong id="fl2PlLiquorDifference">—</strong></div>
@@ -4494,6 +4496,28 @@
      $("fl2PlNetDifference").textContent=bd===null||ld===null?"—":money(bd+ld);
      d.manual={beer:beerEntered,liquor:liquorEntered,beerDifference:bd,liquorDifference:ld,netDifference:bd===null||ld===null?null:bd+ld};
      $("fl2MonthlyPlPdfBtn").disabled=false;
+     const saveStatus=$("fl2MonthlyPlManualSaveStatus");
+     if(saveStatus)saveStatus.textContent="Unsaved changes — click Save Monthly Entry to store this period's values.";
+    }
+    async function saveFl2MonthlyPlManualEntry(button){
+     const d=window.fl2MonthlyPlReportData;
+     if(!db||!user){setMsg("fl2MonthlyPlManualSaveStatus","Admin login required.");return;}
+     if(!d){setMsg("fl2MonthlyPlManualSaveStatus","Pehle date period select hone dein; automatic report load hona zaroori hai.");return;}
+     const beerRaw=$("fl2MonthlyPlBeerPurchase").value,liquorRaw=$("fl2MonthlyPlLiquorPurchase").value;
+     if(beerRaw===""||liquorRaw===""){setMsg("fl2MonthlyPlManualSaveStatus","Save karne se pehle Beer aur Liquor dono amounts enter karein. Zero bhi valid hai.");return;}
+     const beer=num(beerRaw),liquor=num(liquorRaw);
+     if(!Number.isFinite(beer)||!Number.isFinite(liquor)||beer<0||liquor<0){setMsg("fl2MonthlyPlManualSaveStatus","Dono amounts valid aur zero se zyada ya barabar honi chahiye.");return;}
+     if(button){button.disabled=true;button.textContent="Saving…";}
+     try{
+      const payload={user_id:user.id,period_from:d.from,period_to:d.to,beer_purchase:beer,liquor_purchase:liquor,updated_at:new Date().toISOString()};
+      const {data,error}=await db.from("fl2_monthly_manual_purchase_entries").upsert(payload,{onConflict:"user_id,period_from,period_to"}).select("id,period_from,period_to,beer_purchase,liquor_purchase,updated_at").single();
+      if(error)throw error;
+      d.manualSaved=true;d.manualRecordId=data.id;
+      fl2MonthlyPlManualChanged();
+      setMsg("fl2MonthlyPlManualSaveStatus","Saved successfully for "+d.from+" to "+d.to+". Aage isi period ko select karenge to ye values wapas load hongi.");
+      $("fl2MonthlyPlManualSaveStatus").dataset.saved="true";
+     }catch(e){setMsg("fl2MonthlyPlManualSaveStatus","Save nahi hua: "+(e.message||String(e)));}
+     finally{if(button){button.disabled=false;button.textContent="Save Monthly Entry";}}
     }
     function onFl2MonthlyPlPeriodChange(){
      toggleFl2MonthlyPlCustom();
@@ -4547,6 +4571,18 @@
       const expenses=expenseRows.reduce((sum,x)=>sum+num(x.amount),0),totalSale=sale.beer+sale.liquor,totalReceived=cash+online+rokad+expenses;
       const data={from,to,purchase,sale,qty,cash,online,rokad,expenses,totalSale,totalReceived,records:{invoices:invoiceRows.length,movements:movements.length,night:nightRows.length,counters:counterRows.length,expenses:expenseRows.length},manual:{beer:null,liquor:null,beerDifference:null,liquorDifference:null,netDifference:null}};
       window.fl2MonthlyPlReportData=data;
+      $("fl2MonthlyPlBeerPurchase").value="";$("fl2MonthlyPlLiquorPurchase").value="";
+      const {data:savedManual,error:savedManualError}=await db.from("fl2_monthly_manual_purchase_entries").select("id,beer_purchase,liquor_purchase,updated_at").eq("user_id",user.id).eq("period_from",from).eq("period_to",to).maybeSingle();
+      if(savedManualError)throw savedManualError;
+      if(savedManual){
+       $("fl2MonthlyPlBeerPurchase").value=String(num(savedManual.beer_purchase));
+       $("fl2MonthlyPlLiquorPurchase").value=String(num(savedManual.liquor_purchase));
+       data.manualSaved=true;data.manualRecordId=savedManual.id;
+       setMsg("fl2MonthlyPlManualSaveStatus","Previously saved entry loaded for "+from+" to "+to+". Last saved: "+new Date(savedManual.updated_at).toLocaleString("en-IN")+".");
+      }else{
+       data.manualSaved=false;data.manualRecordId=null;
+       setMsg("fl2MonthlyPlManualSaveStatus","No saved manual entry for this period yet. Enter Beer and Liquor amounts, then click Save Monthly Entry.");
+      }
       const values={fl2PlBeerWholesale:purchase.beer.wholesale,fl2PlBeerTcs:purchase.beer.tcs,fl2PlBeerPurchaseValue:purchase.beer.payable,fl2PlLiquorWholesale:purchase.liquor.wholesale,fl2PlLiquorTcs:purchase.liquor.tcs,fl2PlLiquorPurchaseValue:purchase.liquor.payable,fl2PlBeerInvoiceMrp:purchase.beer.mrp,fl2PlLiquorInvoiceMrp:purchase.liquor.mrp,fl2PlBeerSale:sale.beer,fl2PlLiquorSale:sale.liquor,fl2PlCash:cash,fl2PlOnline:online,fl2PlRokad:rokad,fl2PlExpenses:expenses,fl2PlTotalReceived:totalReceived,fl2PlTotalSale:totalSale};
       Object.entries(values).forEach(([id,v])=>{if($(id))$(id).textContent=money(v);});
       $("fl2MonthlyPlPeriodLabel").textContent="Period: "+from+" to "+to+" · Invoices: "+invoiceRows.length+" · Sale qty: Beer "+qty.beer.toLocaleString("en-IN")+" · Liquor "+qty.liquor.toLocaleString("en-IN");
@@ -4565,6 +4601,7 @@
       $("fl2MonthlyPlPdfBtn").disabled=false;
       setMsg("fl2MonthlyPlStatus",`Auto report ready · ${from} to ${to}. Invoice purchase values use scanned FL2 invoices; TCS uses saved value or 2% estimate only when missing. Total Payable uses edited invoice payable when present. Sales and receipts fetched independently. Manual comparison below does not affect this report.`);
       if(manualBeer!==""||manualLiquor!=="")fl2MonthlyPlManualChanged();
+      else{$("fl2PlBeerDifference").textContent="—";$("fl2PlLiquorDifference").textContent="—";$("fl2PlNetDifference").textContent="—";}
      }catch(e){setMsg("fl2MonthlyPlStatus","Report error: "+(e.message||String(e)));console.error("FL2 Monthly P&L:",e);}
      finally{if(btn){btn.disabled=false;btn.textContent="↻ Refresh Report";}}
     }
