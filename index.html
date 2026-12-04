@@ -4306,7 +4306,7 @@
       for(const d of allCashDates){if(nightDates.has(d)){const v=cashByDate.get(d)||{};cash+=num(v.cash);online+=num(v.online);rokad+=num(v.rokad);}else{const v=counterByDate.get(d)||{};cash+=num(v.cash);online+=num(v.online);rokad+=num(rokadByDate.get(d));}}
       const gap=saleAmount-cash-online,received=cash+online,netAfterCollection=received-expenses;
       for(const cat of ["liquor","beer"]){const dep=deptTotals[cat];dep.purchaseWholesale=dep.wholesale+dep.manualWholesale;dep.purchaseTcs=dep.tcs+dep.manualTcs;dep.purchaseOutlay=dep.purchaseWholesale+dep.purchaseTcs;dep.totalReceived=dep.cash+dep.online+dep.rokad;}
-      Object.assign(window.fl2MonthCloseData,{saleAmount,cash,online,expenses,gross,received,gap,rokad,purchaseWholesale,purchaseTcs,purchaseOutlay,legacyUnallocatedRokad:rokadByDate.size?[...rokadByDate.values()].reduce((a,v)=>a+v,0):0});
+      Object.assign(window.fl2MonthCloseData,{saleAmount,cash,online,expenses,gross,received,gap,rokad,purchaseWholesale,purchaseTcs,purchaseOutlay,legacyUnallocatedRokad:dailyCashRows.filter(x=>!nightDates.has(String(x.record_date))).reduce((a,x)=>a+num(x.credit_rokad),0)});
       const vals={mcPurchase:money(purchaseWholesale),mcTcs:money(purchaseTcs),mcOutlay:money(purchaseOutlay),mcSales:money(saleAmount),mcCash:money(cash),mcOnline:money(online),mcGap:money(gap),mcGross:money(gross),mcExpenses:money(expenses),mcNet:money(net)};
       Object.entries(vals).forEach(([id,value])=>{if($(id))$(id).textContent=value;});
       const gapLabel=gap>0.01?"Collection shortfall":gap<-.01?"Extra collection / advance":"Matched";
