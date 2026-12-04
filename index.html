@@ -1281,7 +1281,7 @@
         <div class="section-head" style="margin:0 0 12px"><div><h3>📊 Monthly Stock, Purchase &amp; Profit Report</h3><p>Month-end closing stock automatically becomes next month opening. Existing locked reports remain unchanged.</p></div><span class="tag">MONTH-END</span></div>
         <div class="form-grid" style="grid-template-columns:minmax(180px,260px) auto">
          <label>Report Month<input id="monthEndPicker" type="month"></label>
-         <div style="align-self:end;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" onclick="generateMonthEndReport(this)">Generate Month-End Report</button><button class="btn secondary" type="button" onclick="downloadMonthEndCsv()">↓ Download CSV</button></div>
+         <div style="align-self:end;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" onclick="generateMonthEndReport(this)">Generate Month-End Report</button><button class="btn secondary" type="button" onclick="downloadMonthEndCsv()">↓ Download CSV</button><button class="btn" type="button" onclick="generateAndDownloadStockValuation(this)">Generate &amp; Download Valuation</button></div>
         </div>
         <div class="status" id="monthEndStatus">Month select karke report generate karein. Data read-only rahega.</div>
         <div id="monthEndPanel" style="display:none;margin-top:14px">
@@ -5383,6 +5383,54 @@
      }catch(e){setMsg("monthEndStatus","Month-end report error: "+(e.message||String(e)));console.error(e);}
      finally{if(button){button.disabled=false;button.textContent="Generate Month-End Report";}}
     }
+
+    // Separate, read-only stock valuation export. Does not alter the locked month-end report.
+    async function generateAndDownloadStockValuation(button){
+     const month=$("monthEndPicker")?.value;
+     if(!month||!/^[0-9]{4}-[0-9]{2}$/.test(month)){setMsg("monthEndStatus","Pehle report month select karein.");return;}
+     if(!db||!user){setMsg("monthEndStatus","Admin login required.");return;}
+     const [yy,mo]=month.split("-").map(Number),from=month+"-01",to=month+"-"+String(new Date(yy,mo,0).getDate()).padStart(2,"0");
+     const oldText=button?.textContent;if(button){button.disabled=true;button.textContent="Preparing CSV…";}
+     try{
+      const readAll=make=>fetchAllInventoryRows(make);
+      const [products,movements,overrides]=await Promise.all([
+       readAll(()=>db.from("inventory_products").select("id,category,brand_name,size,opening_stock,mrp,wholesale_price").eq("user_id",user.id).order("brand_name")),
+       readAll(()=>db.from("inventory_register_entries").select("product_id,entry_date,purchase_qty,sale_qty,purchase_rate_snapshot").eq("user_id",user.id).lte("entry_date",to).order("entry_date")),
+       readAll(()=>db.from("inventory_opening_overrides").select("product_id,effective_date,opening_qty").eq("user_id",user.id).lte("effective_date",from).order("effective_date"))
+      ]);
+      const overrideByProduct=new Map();
+      for(const x of overrides){const k=String(x.product_id),old=overrideByProduct.get(k);if(!old||String(x.effective_date)>String(old.effective_date))overrideByProduct.set(k,x);}
+      const movementByProduct=new Map();
+      for(const x of movements){const k=String(x.product_id);if(!movementByProduct.has(k))movementByProduct.set(k,[]);movementByProduct.get(k).push(x);}
+      const rows=[],dept={liquor:{openingQty:0,purchaseQty:0,saleQty:0,closingQty:0,purchaseValue:0,saleValue:0,cogs:0,closingValue:0},beer:{openingQty:0,purchaseQty:0,saleQty:0,closingQty:0,purchaseValue:0,saleValue:0,cogs:0,closingValue:0}};
+      const n=v=>num(v),norm=v=>String(v||"").toLowerCase()==="beer"?"beer":"liquor";
+      for(const p of products){
+       const key=String(p.id),all=movementByProduct.get(key)||[],ov=overrideByProduct.get(key);
+       let opening=ov?n(ov.opening_qty):n(p.opening_stock);
+       const anchor=ov?String(ov.effective_date):"2026-11-02";
+       for(const x of all){if(String(x.entry_date)<from&&String(x.entry_date)>anchor)opening+=n(x.purchase_qty)-n(x.sale_qty);}
+       const period=all.filter(x=>String(x.entry_date)>=from&&String(x.entry_date)<=to);
+       const bought=period.reduce((a,x)=>a+n(x.purchase_qty),0),sold=period.reduce((a,x)=>a+n(x.sale_qty),0),closing=opening+bought-sold;
+       const wholesale=n(p.wholesale_price),mrp=n(p.mrp);
+       const openingCost=opening*wholesale;
+       const purchaseCost=period.reduce((a,x)=>a+n(x.purchase_qty)*(x.purchase_rate_snapshot==null?wholesale:n(x.purchase_rate_snapshot)),0);
+       const available=opening+bought,availableCost=openingCost+purchaseCost;
+       const avgCost=available>0?availableCost/available:wholesale;
+       const saleValue=sold*mrp,cogs=sold*avgCost,closingValue=closing*avgCost,purchaseValue=purchaseCost;
+       const cat=norm(p.category),t=dept[cat];
+       t.openingQty+=opening;t.purchaseQty+=bought;t.saleQty+=sold;t.closingQty+=closing;t.purchaseValue+=purchaseValue;t.saleValue+=saleValue;t.cogs+=cogs;t.closingValue+=closingValue;
+       if(opening||bought||sold||closing)rows.push([cat.toUpperCase(),p.brand_name||"",p.size||"",opening,bought,sold,closing,wholesale,mrp,purchaseValue,saleValue,avgCost,cogs,closingValue]);
+      }
+      const fmt=v=>Number(n(v).toFixed(2));
+      const out=[["STOCK VALUATION REPORT",month],["Method","Weighted Average Cost (WAC)"],["Purchase valuation","Purchase quantity × saved wholesale cost/rate snapshot"],["Sale valuation","Sale quantity × MRP"],[],["Department","Opening Qty","Purchase Qty","Sale Qty","Closing Qty","Purchase Value (Wholesale/WAC input)","Sale Value (MRP)","Estimated COGS (WAC)","Closing Stock Value (WAC)"],...["liquor","beer"].map(c=>{const t=dept[c];return [c.toUpperCase(),fmt(t.openingQty),fmt(t.purchaseQty),fmt(t.saleQty),fmt(t.closingQty),fmt(t.purchaseValue),fmt(t.saleValue),fmt(t.cogs),fmt(t.closingValue)];}),["TOTAL","","","","",fmt(dept.liquor.purchaseValue+dept.beer.purchaseValue),fmt(dept.liquor.saleValue+dept.beer.saleValue),fmt(dept.liquor.cogs+dept.beer.cogs),fmt(dept.liquor.closingValue+dept.beer.closingValue)],[],["DETAILED PRODUCT VALUATION"],["Department","Brand","Size","Opening Qty","Purchase Qty","Sale Qty","Closing Qty","Current Wholesale","MRP","Purchase Value","Sale Value","WAC per Unit","Estimated COGS","Closing Stock Value"],...rows];
+      const csv=out.map(r=>r.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+      const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+      a.href=url;a.download="Stock-Valuation-WAC-"+month+".csv";document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+      setMsg("monthEndStatus","Stock Valuation CSV downloaded. Existing locked report and records were not changed.");
+     }catch(e){setMsg("monthEndStatus","Stock valuation download error: "+(e.message||String(e)));console.error(e);}
+     finally{if(button){button.disabled=false;button.textContent=oldText||"Generate & Download Valuation";}}
+    }
+
     function downloadMonthEndCsv(){
      const d=monthEndReportData;if(!d){alert("Pehle Month-End Report generate karein.");return;}
      const rows=[["MONTH-END STOCK & PROFIT REPORT",d.month],[],["Department","Opening Qty","Opening Wholesale Value","Opening MRP Value","Purchase Wholesale","Actual TCS","Invoice Payable","MRP Sale","Closing Qty","Closing Wholesale Value","Closing MRP Value","Gross Profit Before Expenses","Expenses Separate","Cash Received","Online Received"],...["liquor","beer"].map(c=>{const t=d.totals[c];return [c.toUpperCase(),t.openingQty,t.openingWholesale,t.openingMrp,t.purchaseWholesale,t.tcs,t.payable,t.sale,t.closingQty,t.closingWholesale,t.closingMrp,t.grossProfit,t.expenses,t.cash,t.online]}),[],["Overall Daybook Rokad",d.overallRokad],["Unassigned Expenses",d.unassignedExpenses]];
