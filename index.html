@@ -1005,6 +1005,23 @@
         </div>
        </div>
        <div class="status" id="fl2ReconStatus">Choose a date range and run the audit. This report reads saved business records only; it does not edit stock or sales.</div>
+       <div class="panel glass" id="fl2MonthlyProfitLossEntry" style="margin:16px 0;border:1px solid #f5c54288;background:linear-gradient(120deg,#173b5d,#102941)">
+        <div class="section-head" style="margin:0 0 12px">
+         <div><span class="tag">MANUAL MONTHLY ENTRY</span><h3 style="margin-top:8px">Monthly Profit &amp; Loss — Amount Entry</h3><p>Is section mein monthly FL2 purchase aur received amounts manually enter karke total check karein. Abhi yeh values sirf screen par calculate hongi; koi existing report ya inventory record change nahi hoga.</p></div>
+        </div>
+        <div class="form-grid">
+         <label>Select Month<input type="month" id="fl2ManualPlMonth"></label>
+         <label>Beer FL2 Purchase Value (₹)<input type="number" id="fl2ManualBeerPurchase" min="0" step="0.01" inputmode="decimal" placeholder="Enter Beer FL2 purchase value" oninput="updateFl2ManualPlTotal()"></label>
+         <label>Liquor FL2 Purchase Value (₹)<input type="number" id="fl2ManualLiquorPurchase" min="0" step="0.01" inputmode="decimal" placeholder="Enter Liquor FL2 purchase value" oninput="updateFl2ManualPlTotal()"></label>
+         <label>Cash Received (₹)<input type="number" id="fl2ManualCashReceived" min="0" step="0.01" inputmode="decimal" placeholder="Enter cash received" oninput="updateFl2ManualPlTotal()"></label>
+         <label>Online Received (₹)<input type="number" id="fl2ManualOnlineReceived" min="0" step="0.01" inputmode="decimal" placeholder="Enter online received" oninput="updateFl2ManualPlTotal()"></label>
+         <label>Rokad Received (₹)<input type="number" id="fl2ManualRokadReceived" min="0" step="0.01" inputmode="decimal" placeholder="Enter rokad received" oninput="updateFl2ManualPlTotal()"></label>
+        </div>
+        <div class="kpis" style="margin-top:14px">
+         <div class="kpi glass" style="border:1px solid #f5c54288"><small>Grand Total — All 5 Amounts</small><strong id="fl2ManualPlGrandTotal">₹0.00</strong><div class="kpi-sub">Beer + Liquor + Cash + Online + Rokad</div></div>
+        </div>
+        <div class="status" id="fl2ManualPlStatus">Amounts enter karte hi total automatic calculate hoga. Save ya database update abhi enabled nahi hai.</div>
+       </div>
        <div class="panel" style="margin:16px 0;border:1px solid #f5c54288;background:linear-gradient(120deg,#173b5d,#102941)">
         <div class="section-head" style="margin:0 0 12px"><div><h3>📅 Month-End Cash &amp; Profit Reconciliation</h3><p>Poore mahine ka maal, TCS, sale, collections aur expenses ka hisaab — kya sale ke hisaab se paisa receive hua?</p></div><span class="tag">MONTH CLOSE</span></div>
         <div class="form-grid" style="grid-template-columns:minmax(180px,260px) auto;align-items:end">
@@ -4322,6 +4339,14 @@
       setMsg("fl2MonthCloseStatus",`${fl2MonthLabel(month)} report ready. ${invoiceRows.length} invoices, ${movements.length} inventory movement rows, ${saleHeaders.length} sale bills, ${expenseRows.length} expenses checked. Invoice TCS is exact from saved invoices; manual entries and unbilled sale values are estimated at current saved rates. Cash + Online collection gap excludes Rokad.`);
      }catch(e){setMsg("fl2MonthCloseStatus","Month-end report error: "+(e.message||String(e)));console.error(e);}
      finally{if(btn){btn.disabled=false;btn.textContent="↻ Generate Month-End Report";}}
+    }
+
+    function updateFl2ManualPlTotal(){
+     const ids=["fl2ManualBeerPurchase","fl2ManualLiquorPurchase","fl2ManualCashReceived","fl2ManualOnlineReceived","fl2ManualRokadReceived"];
+     const total=ids.reduce((sum,id)=>sum+Math.max(0,num($(id)?.value)),0);
+     $("fl2ManualPlGrandTotal").textContent=money(total);
+     const month=$("fl2ManualPlMonth")?.value||"Month not selected";
+     setMsg("fl2ManualPlStatus",month+" · Total of Beer FL2, Liquor FL2, Cash, Online and Rokad amounts: "+money(total)+". This is a manual preview only; nothing has been saved.");
     }
 
     async function loadFl2Reconciliation(){
