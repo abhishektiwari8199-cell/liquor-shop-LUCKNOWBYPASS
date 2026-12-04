@@ -4602,6 +4602,7 @@
       setMsg("fl2MonthlyPlStatus",`Auto report ready · ${from} to ${to}. Invoice purchase values use scanned FL2 invoices; TCS uses saved value or 2% estimate only when missing. Total Payable uses edited invoice payable when present. Sales and receipts fetched independently. Manual comparison below does not affect this report.`);
       if(manualBeer!==""||manualLiquor!=="")fl2MonthlyPlManualChanged();
       else{$("fl2PlBeerDifference").textContent="—";$("fl2PlLiquorDifference").textContent="—";$("fl2PlNetDifference").textContent="—";}
+      if(savedManual)setMsg("fl2MonthlyPlManualSaveStatus","Previously saved entry loaded for "+from+" to "+to+". Last saved: "+new Date(savedManual.updated_at).toLocaleString("en-IN")+". You can edit and Save Monthly Entry again.");
      }catch(e){setMsg("fl2MonthlyPlStatus","Report error: "+(e.message||String(e)));console.error("FL2 Monthly P&L:",e);}
      finally{if(btn){btn.disabled=false;btn.textContent="↻ Refresh Report";}}
     }
