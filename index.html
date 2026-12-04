@@ -4268,6 +4268,7 @@
        const batch=missing.slice(i,i+300),r=await fetchAllInventoryRows(()=>db.from("inventory_products").select("id,category,brand_name,size,mrp,wholesale_price").eq("user_id",user.id).in("id",batch));
        r.forEach(p=>productMap.set(String(p.id),p));
       }
+      const deptTotals={liquor:{count:0,wholesale:0,tcs:0,total:0,mrp:0,manualWholesale:0,manualTcs:0,sales:0,cash:0,online:0,rokad:0},beer:{count:0,wholesale:0,tcs:0,total:0,mrp:0,manualWholesale:0,manualTcs:0,sales:0,cash:0,online:0,rokad:0}};
       const key=(date,id)=>String(date)+"|"+String(id),invQty=new Map(),billQty=new Map(),billSales=new Map();
       const invoiceById=new Map(invoiceRows.map(x=>[String(x.id),x]));
       const invoiceItemByDateProduct=new Map();
@@ -4285,7 +4286,6 @@
        unbilledSaleQty+=looseSaleQty;unbilledSaleAmount+=looseSaleQty*mrp;unbilledCogs+=looseSaleQty*wh;
       }
       const invoiceWholesale=invoiceRows.reduce((a,x)=>a+num(x.wholesale_amount),0),invoiceTcs=invoiceRows.reduce((a,x)=>a+num(x.tcs_amount),0),invoiceOutlay=invoiceRows.reduce((a,x)=>a+num(x.total_amount_to_pay),0);
-      const deptTotals={liquor:{count:0,wholesale:0,tcs:0,total:0,mrp:0,manualWholesale:0,manualTcs:0,sales:0,cash:0,online:0,rokad:0},beer:{count:0,wholesale:0,tcs:0,total:0,mrp:0,manualWholesale:0,manualTcs:0,sales:0,cash:0,online:0,rokad:0}};
       for(const inv of invoiceRows){const cat=String(inv.category||"").toLowerCase();if(!deptTotals[cat])continue;const d=deptTotals[cat];d.count++;d.wholesale+=num(inv.wholesale_amount);d.tcs+=num(inv.tcs_amount);d.total+=num(inv.total_amount_to_pay);d.mrp+=num(inv.mrp_total);}
       $("fl2MonthDeptRows").innerHTML=["liquor","beer"].map(cat=>{const d=deptTotals[cat];return `<tr><td><b>${cat==="liquor"?"LIQUOR":"BEER"}</b></td><td>${d.count}</td><td>${money(d.wholesale)}</td><td>${money(d.tcs)}</td><td>${money(d.total)}</td><td>${money(d.mrp)}</td></tr>`}).join("");
       const {data:statementRows,error:statementError}=await db.from("purchase_statement_reconciliation").select("category,statement_amount").eq("user_id",user.id).eq("report_month",from);
