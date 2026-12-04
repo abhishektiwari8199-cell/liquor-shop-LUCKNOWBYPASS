@@ -909,6 +909,16 @@
         </div>
         <div class="status" style="margin-top:10px">Period select karte hi saved invoice, MRP sale, Cash, Online, Rokad aur Expenses automatic fetch honge. Manual comparison neeche alag hai; automatic figures ko change nahi karega.</div>
        </div>
+       <div class="panel glass" style="margin-top:14px;border:1px solid #f5c54277">
+        <div class="section-head" style="margin:0 0 10px"><div><h3>Stock Valuation &amp; Gross Profit</h3><p>Opening + Purchase − Closing = Cost of Goods Sold. Expenses are separate.</p></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Department</th><th>Opening Qty</th><th>Opening Wholesale Value</th><th>Opening MRP Value</th><th>Closing Qty</th><th>Closing Wholesale Value</th><th>Closing MRP Value</th><th>MRP Sale</th><th>COGS</th><th>Gross Profit</th><th>Expenses</th></tr></thead><tbody id="fl2PlStockProfitRows"><tr><td colspan="11">Select period and refresh report.</td></tr></tbody></table></div>
+        <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin-top:12px;align-items:end">
+         <div class="kpi glass"><small>TOTAL GROSS PROFIT</small><strong id="fl2PlGrossProfit">₹0.00</strong></div>
+         <div class="kpi glass"><small>EXPENSES (SEPARATE)</small><strong id="fl2PlStockExpenses">₹0.00</strong></div>
+         <div><button class="btn secondary full" type="button" id="fl2PlSaveStockSnapshot" onclick="saveFl2MonthEndStockSnapshot(this)">Save Month-End Closing Stock</button></div>
+        </div>
+        <div class="status" id="fl2PlSnapshotStatus">Generate report first. Save closing snapshot at month end to carry exact stock valuation into next month opening.</div>
+       </div>
        <div class="section-head" style="margin:18px 0 8px"><div><h3>Automatically Fetched Purchase &amp; Sales</h3><p>Selected period ke saved invoice register aur daily business records</p></div></div>
        <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));min-width:0">
         <div class="kpi glass"><small>BEER WHOLESALE</small><strong id="fl2PlBeerWholesale" style="overflow-wrap:anywhere">₹0.00</strong></div>
