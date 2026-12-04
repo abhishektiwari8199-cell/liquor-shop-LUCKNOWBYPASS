@@ -4556,6 +4556,54 @@
      }
      generateFl2MonthlyPlReport();
     }
+    let fl2MonthEndStockData=null;
+    async function loadFl2MonthlyStockProfit(from,to,sale,expenseRows,purchase){
+     const firstMonth=from.slice(0,7)+"-01",prevDate=new Date(firstMonth+"T00:00:00");prevDate.setMonth(prevDate.getMonth()-1);
+     const prevMonth=prevDate.getFullYear()+"-"+String(prevDate.getMonth()+1).padStart(2,"0")+"-01";
+     const [stockProducts,movements,previousRows]=await Promise.all([
+      fetchAllInventoryRows(()=>db.from("inventory_products").select("id,category,brand_name,size,opening_stock,mrp,wholesale_price").eq("user_id",user.id).order("brand_name")),
+      fetchAllInventoryRows(()=>db.from("inventory_register_entries").select("product_id,entry_date,purchase_qty,sale_qty").eq("user_id",user.id).lte("entry_date",to).order("entry_date")),
+      fetchAllInventoryRows(()=>db.from("monthly_stock_valuation_snapshots").select("product_id,category,closing_qty,wholesale_rate,wholesale_value,mrp_rate,mrp_value,period_month").eq("user_id",user.id).eq("period_month",prevMonth))
+     ]);
+     const previous=new Map(previousRows.map(x=>[String(x.product_id),x]));
+     const sums={beer:{openingQty:0,openingWholesale:0,openingMrp:0,closingQty:0,closingWholesale:0,closingMrp:0,cogs:0,grossProfit:0,expenses:0,sale:num(sale.beer)},liquor:{openingQty:0,openingWholesale:0,openingMrp:0,closingQty:0,closingWholesale:0,closingMrp:0,cogs:0,grossProfit:0,expenses:0,sale:num(sale.liquor)}};
+     const snapshots=[];
+     for(const p of stockProducts){
+      const cat=String(p.category||"").toLowerCase();if(!sums[cat])continue;
+      const key=String(p.id),rate=inventoryRate(p),prev=previous.get(key);
+      const rows=movements.filter(x=>String(x.product_id)===key);
+      const before=rows.filter(x=>String(x.entry_date)<from);
+      const current=rows.filter(x=>String(x.entry_date)>=from&&String(x.entry_date)<=to);
+      const openingQty=prev?num(prev.closing_qty):num(p.opening_stock)+before.reduce((a,x)=>a+num(x.purchase_qty)-num(x.sale_qty),0);
+      const openingWholesale=prev?num(prev.wholesale_value):openingQty*rate.wholesale_base;
+      const openingMrp=prev?num(prev.mrp_value):openingQty*rate.mrp;
+      const bought=current.reduce((a,x)=>a+num(x.purchase_qty),0),sold=current.reduce((a,x)=>a+num(x.sale_qty),0);
+      const closingQty=openingQty+bought-sold,closingWholesale=closingQty*rate.wholesale_base,closingMrp=closingQty*rate.mrp;
+      const s=sums[cat];s.openingQty+=openingQty;s.openingWholesale+=openingWholesale;s.openingMrp+=openingMrp;s.closingQty+=closingQty;s.closingWholesale+=closingWholesale;s.closingMrp+=closingMrp;
+      snapshots.push({user_id:user.id,period_month:firstMonth,product_id:p.id,category:cat,closing_qty:closingQty,wholesale_rate:rate.wholesale_base,wholesale_value:closingWholesale,mrp_rate:rate.mrp,mrp_value:closingMrp,generated_at:new Date().toISOString()});
+     }
+     for(const x of expenseRows){const cat=String(x.category||"").toLowerCase();if(sums[cat])sums[cat].expenses+=num(x.amount);}
+     for(const cat of ["beer","liquor"]){const s=sums[cat],costPurchase=num(purchase[cat]?.wholesale);s.cogs=s.openingWholesale+costPurchase-s.closingWholesale;s.grossProfit=s.sale-s.cogs;}
+     fl2MonthEndStockData={from,to,period_month:firstMonth,snapshots,sums};
+     const moneyFmt=v=>money(v),qtyFmt=v=>num(v).toLocaleString("en-IN",{maximumFractionDigits:2});
+     $("fl2PlStockProfitRows").innerHTML=["beer","liquor"].map(cat=>{const s=sums[cat];return `<tr><td><b>${cat.toUpperCase()}</b></td><td>${qtyFmt(s.openingQty)}</td><td>${moneyFmt(s.openingWholesale)}</td><td>${moneyFmt(s.openingMrp)}</td><td><b>${qtyFmt(s.closingQty)}</b></td><td><b>${moneyFmt(s.closingWholesale)}</b></td><td><b>${moneyFmt(s.closingMrp)}</b></td><td>${moneyFmt(s.sale)}</td><td>${moneyFmt(s.cogs)}</td><td><b>${moneyFmt(s.grossProfit)}</b></td><td>${moneyFmt(s.expenses)}</td></tr>`}).join("");
+     $("fl2PlGrossProfit").textContent=money(sums.beer.grossProfit+sums.liquor.grossProfit);
+     $("fl2PlStockExpenses").textContent=money(sums.beer.expenses+sums.liquor.expenses);
+     setMsg("fl2PlSnapshotStatus",`Opening stock uses saved ${prevMonth} month-end snapshot when available; otherwise opening stock + prior inventory movements. Closing values are ready to save for ${firstMonth}.`);
+    }
+    async function saveFl2MonthEndStockSnapshot(button){
+     if(!db||!user||!fl2MonthEndStockData){setMsg("fl2PlSnapshotStatus","Pehle report generate karein.");return;}
+     const btn=button||$("fl2PlSaveStockSnapshot");if(btn){btn.disabled=true;btn.textContent="Saving…";}
+     try{
+      const rows=fl2MonthEndStockData.snapshots;
+      for(let i=0;i<rows.length;i+=200){
+       const {error}=await db.from("monthly_stock_valuation_snapshots").upsert(rows.slice(i,i+200),{onConflict:"user_id,period_month,product_id"});
+       if(error)throw error;
+      }
+      setMsg("fl2PlSnapshotStatus",`Saved ${rows.length} product closing-stock snapshots for ${fl2MonthEndStockData.period_month}. Next month's opening will use these exact quantities and wholesale/MRP values.`);
+     }catch(e){setMsg("fl2PlSnapshotStatus","Snapshot save failed: "+(e.message||String(e)));console.error(e);}
+     finally{if(btn){btn.disabled=false;btn.textContent="Save Month-End Closing Stock";}}
+    }
     async function generateFl2MonthlyPlReport(button){
      if(!db||!user){setMsg("fl2MonthlyPlStatus","Admin login required.");return;}
      const btn=button||$("fl2MonthlyPlGenerate");
@@ -4600,6 +4648,7 @@
       const expenses=expenseRows.reduce((sum,x)=>sum+num(x.amount),0),totalSale=sale.beer+sale.liquor,totalReceived=cash+online+rokad+expenses;
       const data={from,to,purchase,sale,qty,cash,online,rokad,expenses,totalSale,totalReceived,records:{invoices:invoiceRows.length,movements:movements.length,night:nightRows.length,counters:counterRows.length,expenses:expenseRows.length},manual:{beer:null,liquor:null,beerDifference:null,liquorDifference:null,netDifference:null}};
       window.fl2MonthlyPlReportData=data;
+      await loadFl2MonthlyStockProfit(from,to,sale,expenseRows,purchase);
       $("fl2MonthlyPlBeerPurchase").value="";$("fl2MonthlyPlLiquorPurchase").value="";
       const {data:savedManual,error:savedManualError}=await db.from("fl2_monthly_manual_purchase_entries").select("id,beer_purchase,liquor_purchase,updated_at").eq("user_id",user.id).eq("period_from",from).eq("period_to",to).maybeSingle();
       if(savedManualError)throw savedManualError;
