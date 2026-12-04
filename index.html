@@ -964,7 +964,39 @@
          <div class="kpi glass"><small>NET DIFFERENCE</small><strong id="fl2PlNetDifference">—</strong></div>
         </div>
        </div>
-       <div class="panel" style="margin:12px 0;background:rgba(245,197,66,.08);border:1px solid rgba(245,197,66,.28)">
+             </div>
+      <div id="fl2WholesalePanel" class="panel glass" style="display:none">
+       <div class="section-head" style="margin-top:0"><div><h3>Wholesale Price</h3><p>Wholesale price aur MRP ek baar save karein; ye har date ki Inventory mein apply honge.</p></div><button class="btn secondary" type="button" onclick="fl2Tab('home')">← FL2 Home</button></div>
+       <div class="form-grid" style="grid-template-columns:repeat(2,minmax(220px,1fr))">
+        <label>Category<select id="fl2RateCategory" onchange="fl2DrawWholesale()"><option value="liquor">Liquor</option><option value="beer">Beer</option></select></label>
+        <label>Search brand<input id="fl2RateSearch" type="search" placeholder="Search brand..." oninput="fl2DrawWholesale()"></label>
+       </div>
+       <div class="status">FL2 to Shop ke dono tools alag sections mein hain. Jis section par kaam karna ho, uska card kholen.</div>
+       <div id="fl2WholesaleChooser" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:18px 0">
+        <button class="panel glass" type="button" onclick="fl2WholesaleSection('mapping')" style="text-align:left;cursor:pointer;border:1px solid #f5c54266">
+         <h3 style="margin:0 0 8px">✎ Main Brand Name Mapping</h3><p style="margin:0;color:#b7c9dc">Invoice scan ke brand names ko apne inventory ke main brand names se map karein. Save All Brand Names ka option yahin rahega.</p><span class="tag" style="display:inline-block;margin-top:14px">OPEN BRAND MAPPING →</span>
+        </button>
+        <button class="panel glass" type="button" onclick="fl2WholesaleSection('rates')" style="text-align:left;cursor:pointer;border:1px solid #f5c54266">
+         <h3 style="margin:0 0 8px">₹ Wholesale Rate Sheet</h3><p style="margin:0;color:#b7c9dc">Bottle quantity, petty wholesale, TCS, final wholesale rate aur MRP manage karein.</p><span class="tag" style="display:inline-block;margin-top:14px">OPEN RATE SHEET →</span>
+        </button>
+       </div>
+       <div id="fl2BrandMappingSection" style="display:none">
+        <div class="section-head" style="margin:16px 0 8px"><div><h3>Main Brand Name Mapping</h3><p>Har inventory brand ke saamne official/main brand name edit karein. Sab names ek saath save honge.</p></div><div><button class="btn secondary" type="button" onclick="fl2WholesaleSection('home')">← Back to FL2 Sections</button> <button class="btn" id="fl2SaveExciseMapBtn" type="button" onclick="fl2SaveAllExciseMappings(this)">Save All Brand Names</button></div></div>
+        <div class="table-wrap"><table style="min-width:760px"><thead><tr><th>Original Inventory Brand</th><th>Size</th><th>Main Brand Name (Editable)</th></tr></thead><tbody id="fl2ExciseMapRows"><tr><td colspan="3" class="empty">Loading brand mappings…</td></tr></tbody></table></div>
+        <div class="status" id="fl2ExciseMapMsg">Existing saved names are prefilled. Edit as needed, then press Save All Brand Names.</div>
+       </div>
+       <div id="fl2WholesaleRatesSection" style="display:none">
+        <div class="section-head" style="margin:16px 0 8px"><div><h3>Wholesale Rate Sheet</h3><p>Original rate-sheet layout restored. All saved rates remain linked to the same product IDs.</p></div><div><button class="btn secondary" type="button" onclick="fl2WholesaleSection('home')">← Back to FL2 Sections</button> <button class="btn" id="fl2SaveAllRatesBtn" type="button" aria-disabled="false" onclick="fl2SaveAllRates(this)">Save to Supabase</button></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Main Brand Name</th><th>Size</th><th>Bottle Qty</th><th>Petty Wholesale ₹ (Enter)</th><th>TCS 2% ₹ (Auto)</th><th>Wholesale / Petty ₹ (Final with TCS - Auto)</th><th>Wholesale / Bottle ₹ (Final with TCS - Auto)</th><th>MRP / Bottle ₹ (Enter)</th><th>MRP Petty ₹ (Auto)</th><th>Profit / Bottle ₹ (Auto)</th><th>Action</th></tr></thead><tbody id="fl2RateRows"><tr><td colspan="11" class="empty">Loading brands…</td></tr></tbody></table></div>
+        <div class="status" id="fl2RateMsg">Edit wholesale / MRP values and press Save to Supabase. Existing saved rates are preserved until changed.</div>
+       </div>
+      </div>
+      <div id="fl2ReportPanel" class="panel glass" style="display:none">
+       <div class="section-head" style="margin-top:0"><div><h3>FL2 Invoice Report</h3><p>Filter saved invoice lines by date, brand and category.</p></div><button class="btn secondary" type="button" onclick="fl2Tab('home')">← FL2 Home</button></div>
+      </div>
+      <div id="fl2InvoicePanel" class="panel glass">
+       <div class="section-head" style="margin-top:0"><div><h3>Manual FL2 Invoice Entry</h3><p>One invoice line per brand; add another line for another brand.</p></div><button class="btn secondary" type="button" onclick="fl2Tab('home')">← FL2 Home</button></div>
+<div class="panel" style="margin:12px 0;background:rgba(245,197,66,.08);border:1px solid rgba(245,197,66,.28)">
         <div class="toolbar"><div><b>📷 Excise Transport Pass QR</b><div class="muted" style="font-size:11px;margin-top:4px">Excise Transport Pass QR scan karein. Header, supplier, brand, size, cases, dispatched bottles aur wholesale rate fetch honge. Review ke baad ek click se purchase + stock receive hoga.</div></div><div><button class="btn" type="button" onclick="fl2StartExciseScanner()">Scan QR</button> <button class="btn secondary" type="button" onclick="fl2StopExciseScanner()">Stop</button></div></div>
         <div class="form-grid" style="margin-top:12px;grid-template-columns:minmax(220px,1fr) auto;align-items:end">
          <label>USB / Handheld QR Scanner<input id="fl2ExciseQrInput" type="text" autocomplete="off" placeholder="QR scanner se code scan karein ya URL paste karein" onkeydown="if(event.key==='Enter'){event.preventDefault();fl2FetchExciseFromInput()}"></label>
@@ -1009,38 +1041,7 @@
         <div class="status">Important: QR scan ka receiving date manual entry ki date ke barabar rakhein. Sirf scanned invoice mein matched product IDs ki manual purchase replace hogi; unmatched manual rows safe rahengi. Sale quantity, sale history aur doosri dates change nahi hongi.</div>
        </div>
        <div class="status">Safety: invoice delete tabhi hoga jab us invoice ke bottles/cases scan na hue hon aur uske product par us date ke baad sale record na ho. Isse stock aur sales history safe rahegi.</div>
-      </div>
-      <div id="fl2WholesalePanel" class="panel glass" style="display:none">
-       <div class="section-head" style="margin-top:0"><div><h3>Wholesale Price</h3><p>Wholesale price aur MRP ek baar save karein; ye har date ki Inventory mein apply honge.</p></div><button class="btn secondary" type="button" onclick="fl2Tab('home')">← FL2 Home</button></div>
-       <div class="form-grid" style="grid-template-columns:repeat(2,minmax(220px,1fr))">
-        <label>Category<select id="fl2RateCategory" onchange="fl2DrawWholesale()"><option value="liquor">Liquor</option><option value="beer">Beer</option></select></label>
-        <label>Search brand<input id="fl2RateSearch" type="search" placeholder="Search brand..." oninput="fl2DrawWholesale()"></label>
-       </div>
-       <div class="status">FL2 to Shop ke dono tools alag sections mein hain. Jis section par kaam karna ho, uska card kholen.</div>
-       <div id="fl2WholesaleChooser" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:18px 0">
-        <button class="panel glass" type="button" onclick="fl2WholesaleSection('mapping')" style="text-align:left;cursor:pointer;border:1px solid #f5c54266">
-         <h3 style="margin:0 0 8px">✎ Main Brand Name Mapping</h3><p style="margin:0;color:#b7c9dc">Invoice scan ke brand names ko apne inventory ke main brand names se map karein. Save All Brand Names ka option yahin rahega.</p><span class="tag" style="display:inline-block;margin-top:14px">OPEN BRAND MAPPING →</span>
-        </button>
-        <button class="panel glass" type="button" onclick="fl2WholesaleSection('rates')" style="text-align:left;cursor:pointer;border:1px solid #f5c54266">
-         <h3 style="margin:0 0 8px">₹ Wholesale Rate Sheet</h3><p style="margin:0;color:#b7c9dc">Bottle quantity, petty wholesale, TCS, final wholesale rate aur MRP manage karein.</p><span class="tag" style="display:inline-block;margin-top:14px">OPEN RATE SHEET →</span>
-        </button>
-       </div>
-       <div id="fl2BrandMappingSection" style="display:none">
-        <div class="section-head" style="margin:16px 0 8px"><div><h3>Main Brand Name Mapping</h3><p>Har inventory brand ke saamne official/main brand name edit karein. Sab names ek saath save honge.</p></div><div><button class="btn secondary" type="button" onclick="fl2WholesaleSection('home')">← Back to FL2 Sections</button> <button class="btn" id="fl2SaveExciseMapBtn" type="button" onclick="fl2SaveAllExciseMappings(this)">Save All Brand Names</button></div></div>
-        <div class="table-wrap"><table style="min-width:760px"><thead><tr><th>Original Inventory Brand</th><th>Size</th><th>Main Brand Name (Editable)</th></tr></thead><tbody id="fl2ExciseMapRows"><tr><td colspan="3" class="empty">Loading brand mappings…</td></tr></tbody></table></div>
-        <div class="status" id="fl2ExciseMapMsg">Existing saved names are prefilled. Edit as needed, then press Save All Brand Names.</div>
-       </div>
-       <div id="fl2WholesaleRatesSection" style="display:none">
-        <div class="section-head" style="margin:16px 0 8px"><div><h3>Wholesale Rate Sheet</h3><p>Original rate-sheet layout restored. All saved rates remain linked to the same product IDs.</p></div><div><button class="btn secondary" type="button" onclick="fl2WholesaleSection('home')">← Back to FL2 Sections</button> <button class="btn" id="fl2SaveAllRatesBtn" type="button" aria-disabled="false" onclick="fl2SaveAllRates(this)">Save to Supabase</button></div></div>
-        <div class="table-wrap"><table><thead><tr><th>Main Brand Name</th><th>Size</th><th>Bottle Qty</th><th>Petty Wholesale ₹ (Enter)</th><th>TCS 2% ₹ (Auto)</th><th>Wholesale / Petty ₹ (Final with TCS - Auto)</th><th>Wholesale / Bottle ₹ (Final with TCS - Auto)</th><th>MRP / Bottle ₹ (Enter)</th><th>MRP Petty ₹ (Auto)</th><th>Profit / Bottle ₹ (Auto)</th><th>Action</th></tr></thead><tbody id="fl2RateRows"><tr><td colspan="11" class="empty">Loading brands…</td></tr></tbody></table></div>
-        <div class="status" id="fl2RateMsg">Edit wholesale / MRP values and press Save to Supabase. Existing saved rates are preserved until changed.</div>
-       </div>
-      </div>
-      <div id="fl2ReportPanel" class="panel glass" style="display:none">
-       <div class="section-head" style="margin-top:0"><div><h3>FL2 Invoice Report</h3><p>Filter saved invoice lines by date, brand and category.</p></div><button class="btn secondary" type="button" onclick="fl2Tab('home')">← FL2 Home</button></div>
-      </div>
-      <div id="fl2InvoicePanel" class="panel glass">
-       <div class="section-head" style="margin-top:0"><div><h3>Manual FL2 Invoice Entry</h3><p>One invoice line per brand; add another line for another brand.</p></div><button class="btn secondary" type="button" onclick="fl2Tab('home')">← FL2 Home</button></div>
+
        <div class="form-grid">
         <label>Invoice date<input type="date" id="fl2Date"></label>
         <label>Invoice number<input type="text" id="fl2InvoiceNo" placeholder="Enter invoice number"></label>
