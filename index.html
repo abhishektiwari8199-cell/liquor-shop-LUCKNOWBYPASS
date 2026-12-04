@@ -3818,7 +3818,7 @@
      if(which==="invoice"){if(!$("fl2Date").value)$("fl2Date").value=today();if(!$("fl2PurchaseFrom").value)$("fl2PurchaseFrom").value=fl2SixMonthsAgo();if(!$("fl2PurchaseTo").value)$("fl2PurchaseTo").value=today();if(!$("fl2ManualFrom").value)$("fl2ManualFrom").value=STOCK_START_DATE;if(!$("fl2ManualTo").value)$("fl2ManualTo").value=today();fl2FillBrands();loadFl2PurchaseHistory();loadFl2ManualPurchaseEntries()}
      if(which==="wholesale"){fl2WholesaleSection("home");fl2OpenWholesale();}
      if(which==="report"){if(!$("fl2From").value)$("fl2From").value=today().slice(0,7)+"-01";if(!$("fl2To").value)$("fl2To").value=today();fl2FillFilterBrands()}
-     if(which==="monthlypl"){if(!$("fl2MonthlyPlFrom").value)$("fl2MonthlyPlFrom").value=today().slice(0,7)+"-01";if(!$("fl2MonthlyPlTo").value)$("fl2MonthlyPlTo").value=today();toggleFl2MonthlyPlCustom();}
+     if(which==="monthlypl"){if(!$("fl2MonthlyPlFrom").value)$("fl2MonthlyPlFrom").value=today().slice(0,7)+"-01";if(!$("fl2MonthlyPlTo").value)$("fl2MonthlyPlTo").value=today();toggleFl2MonthlyPlCustom();generateFl2MonthlyPlReport();}
      if(which==="reconciliation"){if(!$("fl2ReconTo").value)$("fl2ReconTo").value=today();if(!$("fl2ReconFrom").value)$("fl2ReconFrom").value=fl2SixMonthsAgo();loadFl2Reconciliation()}
      window.scrollTo({top:0,behavior:"smooth"});
     }
