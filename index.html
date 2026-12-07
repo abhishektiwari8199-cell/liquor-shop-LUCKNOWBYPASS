@@ -4744,14 +4744,16 @@
       const {from,to}=getFl2MonthlyPlRange();
       if(btn){btn.disabled=true;btn.textContent="Fetching…";}
       setMsg("fl2MonthlyPlStatus",`Fetching saved invoices and daily records for ${from} to ${to}…`);
-      const [invoiceRows,movements,nightRows,counterRows,dailyCashRows,expenseRows]=await Promise.all([
-       fetchAllInventoryRows(()=>db.from("purchase_invoices").select("id,category,invoice_date,receiving_date,wholesale_amount,tcs_amount,total_amount_to_pay,fl2_recorded_payable_amount,mrp_total").eq("user_id",user.id).gte("invoice_date",from).lte("invoice_date",to).order("invoice_date")),
+      const [allInvoiceRows,movements,nightRows,counterRows,dailyCashRows,expenseRows]=await Promise.all([
+       fetchAllInventoryRows(()=>db.from("purchase_invoices").select("id,category,invoice_date,receiving_date,wholesale_amount,tcs_amount,total_amount_to_pay,fl2_recorded_payable_amount,mrp_total").eq("user_id",user.id).order("invoice_date")),
        fetchAllInventoryRows(()=>db.from("inventory_register_entries").select("product_id,entry_date,sale_qty").eq("user_id",user.id).gte("entry_date",from).lte("entry_date",to).order("entry_date")),
        fetchAllInventoryRows(()=>db.from("night_cash_received").select("record_date,category,cash_received,online_received,rokad_received").eq("user_id",user.id).gte("record_date",from).lte("record_date",to).order("record_date")),
        fetchAllInventoryRows(()=>db.from("inventory_day_summary").select("record_date,category,cash_received,online_received").eq("user_id",user.id).gte("record_date",from).lte("record_date",to).order("record_date")),
        fetchAllInventoryRows(()=>db.from("daily_cash").select("record_date,credit_rokad").eq("user_id",user.id).gte("record_date",from).lte("record_date",to)),
        fetchAllInventoryRows(()=>db.from("daily_expenses").select("expense_date,amount,category").eq("user_id",user.id).gte("expense_date",from).lte("expense_date",to).order("expense_date"))
       ]);
+      // Match purchases to the actual shop receiving date, falling back to invoice date only when no receiving date exists.
+      const invoiceRows=allInvoiceRows.filter(inv=>{const purchaseDate=String(inv.receiving_date||inv.invoice_date||"").slice(0,10);return purchaseDate>=from&&purchaseDate<=to;});
       const purchase={beer:{wholesale:0,tcs:0,payable:0,mrp:0,count:0},liquor:{wholesale:0,tcs:0,payable:0,mrp:0,count:0}};
       for(const inv of invoiceRows){
        const cat=String(inv.category||"").toLowerCase();if(!purchase[cat])continue;
