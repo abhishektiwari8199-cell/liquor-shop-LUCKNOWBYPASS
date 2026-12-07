@@ -3347,7 +3347,7 @@
        fetchAllInventoryRows(()=>db.from("inventory_register_entries").select("product_id,entry_date,sale_qty").eq("user_id",user.id).gte("entry_date",from).lte("entry_date",to).gt("sale_qty",0).order("entry_date"))
       ]);
       const saleIds=(salesResult||[]).map(x=>x.id);
-      const saleItems=saleIds.length?await fetchAllInventoryRows(()=>db.from("sale_items").select("sale_id,quantity,sale_rate").in("sale_id",saleIds)): [];
+      const saleItems=saleIds.length?await fetchInventoryItems("sale_items","sale_id,quantity,sale_rate","sale_id",saleIds): [];
       const salesByKey={};
       const keyOf=(date,cat)=>date+"|"+String(cat||"").toLowerCase();
       for(const h of salesResult||[]){
