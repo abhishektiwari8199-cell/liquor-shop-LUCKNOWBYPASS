@@ -720,19 +720,6 @@
        <div style="display:flex;align-items:end"><button class="btn" type="button" onclick="applyInventoryFilters()">Apply filters</button></div>
       </div></div>
       <div class="toolbar" style="margin:12px 0"><span class="muted" id="stockSummary">Select a date to view stock.</span><button class="btn secondary" type="button" onclick="toggleInventoryOpeningEdit()" id="editOpeningBtn">✎ Edit Opening Stock</button><button class="btn secondary" type="button" onclick="downloadActiveInventoryReport()">↓ Download Active Stock PDF</button><button class="btn" type="button" onclick="saveFinalInventory(this)">Final Save — Save All Inventory</button></div>
-      <div class="panel glass" style="margin:12px 0;border:1px solid rgba(245,197,66,.42)">
-       <div class="section-head" style="margin-top:0"><div><h3>＋ Manual Purchase Entry</h3><p>QR scan ke bina bhi selected date par product ki received quantity manually add karein. Saved quantity Inventory Purchase mein count hogi.</p></div></div>
-       <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));align-items:end">
-        <label>Department<select id="invManualPurchaseCategory" onchange="fillInventoryManualPurchaseProducts()"><option value="liquor">Liquor</option><option value="beer">Beer</option></select></label>
-        <label>Brand / Product<select id="invManualPurchaseProduct"></select></label>
-        <label>Purchase Quantity<input id="invManualPurchaseQty" type="number" min="0.01" step=".01" placeholder="Received bottles / cans"></label>
-        <div><button class="btn" type="button" onclick="saveInventoryManualPurchase(this)">Save Manual Purchase</button></div>
-       </div><div class="status" id="invManualPurchaseStatus">Selected Inventory date par manual purchase save hogi. Existing sale aur FL2 invoice entries ko overwrite nahi kiya jayega.</div>
-       <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:14px">
-        <div class="panel" style="padding:12px"><h4 style="margin:0 0 8px">Manual Purchase Entries</h4><div id="invManualPurchaseRows" class="status">Loading manual entries…</div></div>
-        <div class="panel" style="padding:12px"><h4 style="margin:0 0 8px">Auto Scan / Invoice Purchase</h4><div id="invAutoPurchaseRows" class="status">Loading scanned entries…</div></div>
-       </div>
-      </div>
       <div class="status">Important: Inventory ke Sale column ko ek baar Final Save karein. Ye entry Sales History, Overview aur Daybook mein automatically dikhegi.</div>
       <div class="status" id="inventoryDateStatus">02 Nov 2026 ka original opening stock base hai. Har agle din ka Opening Qty pichhle din ke closing balance se automatically carry forward hota hai; selected date ki purchase aur sale alag dikhte hain.</div>
       <div id="liquorInventoryWrap" class="table-wrap"><table class="inventory-register liquor-register"><colgroup><col style="width:230px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"><col style="width:94px"></colgroup><thead>
@@ -1520,7 +1507,7 @@
       await loadStockMovements();
       $("inventoryCount").textContent=products.length+" PRODUCTS";
       await loadInventoryForDate();
-      fillInventoryManualPurchaseProducts();
+
       fillSelects();
       setMsg("dashMsg","Cloud sync complete · "+products.length+" products loaded.");
     }
@@ -1690,8 +1677,7 @@
         ]);
 
         const dateOnly=value=>String(value||"").slice(0,10);
-        inventoryAutoPurchaseRows=purchaseItems.filter(x=>dateOnly(purchaseDateById[String(x.invoice_id)])===date).map(x=>({...x,_header:purchaseHeaders.find(h=>String(h.id)===String(x.invoice_id))||{}}));
-        inventoryManualPurchaseRows=manualRows.filter(x=>dateOnly(x.entry_date)===date&&num(x.purchase_qty)>0);
+
         const priorPurchase={},priorSale={},dayPurchase={},dayInvoicePurchase={},daySale={};
         const add=(obj,id,q)=>{
           const k=String(id);
@@ -2290,47 +2276,7 @@
       }
       if(target){target.focus();target.select();}
     }
-    function fillInventoryManualPurchaseProducts(){
-      const cat=$("invManualPurchaseCategory")?.value||"liquor",select=$("invManualPurchaseProduct");if(!select)return;
-      const list=products.filter(p=>String(p.category||"").toLowerCase()===cat).sort((a,b)=>String(a.brand_name).localeCompare(String(b.brand_name)));
-      select.innerHTML=list.map(p=>`<option value="${safe(p.id)}">${safe(p.brand_name)}${p.size?" - "+safe(p.size):""}</option>`).join("")||"<option value=\"\">No products found</option>";
-     }
-     function renderInventoryPurchaseSources(){
-      const manual=$("invManualPurchaseRows"),auto=$("invAutoPurchaseRows");if(!manual||!auto)return;
-      manual.innerHTML=inventoryManualPurchaseRows.map(x=>{const p=products.find(z=>String(z.id)===String(x.product_id));if(!p)return "";return `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #8883"><span><b>${safe(p.brand_name)}</b> ${safe(p.size||"")}<br><small>Manual · Qty: ${num(x.purchase_qty)}</small></span><button class="btn secondary" type="button" onclick="editInventoryManualPurchase('${safe(x.product_id)}',${num(x.purchase_qty)})">Edit</button></div>`}).join("")||"Is date par koi manual purchase entry nahi hai.";
-      auto.innerHTML=inventoryAutoPurchaseRows.map(x=>{const p=products.find(z=>String(z.id)===String(x.product_id));const h=x._header||{};return `<div style="padding:7px 0;border-bottom:1px solid #8883"><b>${safe(p?.brand_name||"Unknown product")}</b> ${safe(p?.size||"")}<br><small>Auto Scan · Qty: ${num(x.quantity)} · Invoice: ${safe(h.invoice_number||h.id||"—")}</small></div>`}).join("")||"Is date par koi auto-scanned invoice purchase nahi hai.";
-     }
-     function editInventoryManualPurchase(productId,qty){
-      const p=products.find(x=>String(x.id)===String(productId));if(!p)return;
-      $("invManualPurchaseCategory").value=String(p.category||"liquor").toLowerCase();fillInventoryManualPurchaseProducts();
-      $("invManualPurchaseProduct").value=String(productId);$("invManualPurchaseQty").value=qty;
-      const btn=document.querySelector('button[onclick="saveInventoryManualPurchase(this)"]');
-      if(btn){btn.textContent="Update Manual Purchase";btn.dataset.editMode="true";}
-      setMsg("invManualPurchaseStatus","Edit mode: quantity badalkar Update Manual Purchase dabayein. Auto Scan invoice alag aur unchanged rahega.");
-      $("invManualPurchaseQty").focus();
-     }
-     async function saveInventoryManualPurchase(button){
-      if(!db||!user){setMsg("invManualPurchaseStatus","Pehle login karein.");return;}
-      const date=$("inventoryDate")?.value||STOCK_START_DATE,productId=$("invManualPurchaseProduct")?.value,qty=Number($("invManualPurchaseQty")?.value);
-      if(date<STOCK_START_DATE){setMsg("invManualPurchaseStatus","02 Nov 2026 se pehle entry allowed nahi hai.");return;}
-      const p=products.find(x=>String(x.id)===String(productId));if(!p){setMsg("invManualPurchaseStatus","Product select karein.");return;}
-      if(!Number.isFinite(qty)||qty<=0){setMsg("invManualPurchaseStatus","Purchase quantity zero se zyada enter karein.");return;}
-      const editMode=button?.dataset.editMode==="true";
-      if(button){button.disabled=true;button.textContent=editMode?"Updating…":"Saving…";}
-      try{
-       const {data:existing,error:readError}=await db.from("inventory_register_entries").select("purchase_qty,sale_qty").eq("user_id",user.id).eq("product_id",p.id).eq("entry_date",date).maybeSingle();
-       if(readError)throw readError;
-       const row={user_id:user.id,product_id:p.id,entry_date:date,purchase_qty:editMode?qty:num(existing?.purchase_qty)+qty,sale_qty:num(existing?.sale_qty)};
-       const {error}=await db.from("inventory_register_entries").upsert(row,{onConflict:"user_id,product_id,entry_date"});if(error)throw error;
-       const {data:verified,error:verifyError}=await db.from("inventory_register_entries").select("purchase_qty").eq("user_id",user.id).eq("product_id",p.id).eq("entry_date",date).single();
-       if(verifyError)throw verifyError;if(Math.abs(num(verified.purchase_qty)-row.purchase_qty)>0.0001)throw new Error("Saved quantity verification failed.");
-       $("invManualPurchaseQty").value="";
-       if(button){button.textContent="Save Manual Purchase";delete button.dataset.editMode;}
-       await loadInventoryForDate();
-       setMsg("invManualPurchaseStatus",`${p.brand_name} ${p.size||""}: ${qty} bottles ${editMode?"updated":"manually added"} for ${date}. Auto Scan invoice untouched.`);
-      }catch(e){console.error("Manual purchase entry error",e);setMsg("invManualPurchaseStatus","Save error: "+(e.message||String(e)));}
-      finally{if(button){button.disabled=false;if(button.dataset.editMode==="true")button.textContent="Update Manual Purchase";else button.textContent="Save Manual Purchase";}}
-     }
+
      async function saveFinalInventory(button){
       if(!db||!user){alert("Pehle login karein.");return;}
       const date=$("inventoryDate").value||STOCK_START_DATE;
