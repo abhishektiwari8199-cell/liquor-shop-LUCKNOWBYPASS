@@ -3385,14 +3385,63 @@
       setMsg("dbDifferenceStatus",`Report ready: ${rows.length} department-date entries. Positive = Zyada Mila, Negative = Kam Mila. Data Inventory Difference formula se liya gaya hai.`);
      }catch(e){console.error("Difference Register error",e);setMsg("dbDifferenceStatus","Report load error: "+(e.message||String(e)));}
     }
-    function downloadDaybookDifferenceRegister(){
+    async function downloadDaybookDifferenceRegister(){
      if(!daybookDifferenceRegisterRows.length){setMsg("dbDifferenceStatus","Pehle Show Difference dabakar report load karein.");return;}
-     const esc=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-     const lines=[["Date","Department","Sale","Cash + Online","Expenses","Rokad","Difference","Status"],...daybookDifferenceRegisterRows.map(r=>[r.date,r.category==="liquor"?"Liquor":"Beer",r.sale.toFixed(2),r.cashOnline.toFixed(2),r.expenses.toFixed(2),r.rokad.toFixed(2),r.difference.toFixed(2),r.status])];
-     const csv="\uFEFF"+lines.map(row=>row.map(esc).join(",")).join("\r\n");
-     const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");
-     a.href=url;a.download="Daybook-Difference-Register-"+($("dbDiffFrom")?.value||"from")+"-to-"+($("dbDiffTo")?.value||"to")+".csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
-     setMsg("dbDifferenceStatus","Difference Register CSV download ho gaya.");
+     if(!window.jspdf?.jsPDF){setMsg("dbDifferenceStatus","PDF library load nahi hui. Internet connection check karein.");return;}
+     const {jsPDF}=window.jspdf,doc=new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
+     await applyOfficePdfStyle(doc,"Daybook Difference Register");
+     const from=$("dbDiffFrom")?.value||"",to=$("dbDiffTo")?.value||"",rows=daybookDifferenceRegisterRows;
+     const sum=arr=>arr.reduce((a,r)=>a+r.difference,0);
+     const split={beer:rows.filter(r=>r.category==="beer"),liquor:rows.filter(r=>r.category==="liquor")};
+     const moneyPdf=v=>"Rs. "+(Number(v)||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+     const settlement=v=>v>0.009?{label:"SALESMAN KO DENA HAI",amount:v}:v< -0.009?{label:"SALESMAN SE LENA HAI",amount:-v}:{label:"KOI BAKI NAHI",amount:0};
+     const totals={};
+     for(const cat of ["beer","liquor"]){const a=split[cat];totals[cat]={extra:a.reduce((n,r)=>n+Math.max(0,r.difference),0),short:a.reduce((n,r)=>n+Math.max(0,-r.difference),0),net:sum(a)};}
+     const net=totals.beer.net+totals.liquor.net,overall=settlement(net),W=297,left=14,right=283;
+     let y=15;
+     const title=(txt,yy,size=12)=>{doc.setFont("helvetica","bold");doc.setFontSize(size);doc.setTextColor(18,48,78);doc.text(txt,left,yy);};
+     doc.setFillColor(7,22,41);doc.roundedRect(10,8,W-20,25,3,3,"F");
+     doc.setTextColor(255,223,120);doc.setFont("helvetica","bold");doc.setFontSize(16);doc.text("A",17,24);
+     doc.setTextColor(255,255,255);doc.setFontSize(15);doc.text("ABHISHEK COMPOSITE",27,18);
+     doc.setFontSize(9);doc.setTextColor(190,210,232);doc.text("DAYBOOK · DIFFERENCE & SALESMAN SETTLEMENT",27,25);
+     doc.text("Period: "+from+" to "+to,right-3,20,{align:"right"});
+     y=42;title("SETTLEMENT SUMMARY",y);y+=8;
+     const card=(x,label,val,sub)=>{
+      doc.setFillColor(239,245,251);doc.setDrawColor(195,211,229);doc.roundedRect(x,y,64,23,2,2,"FD");
+      doc.setFont("helvetica","bold");doc.setFontSize(7);doc.setTextColor(65,91,119);doc.text(label,x+4,y+6);
+      doc.setFontSize(10);doc.setTextColor(18,48,78);doc.text(moneyPdf(val),x+4,y+13);
+      doc.setFontSize(6.5);doc.setTextColor(75,91,110);doc.text(sub,x+4,y+19);
+     };
+     card(14,"BEER · NET DIFFERENCE",totals.beer.net,settlement(totals.beer.net).label);
+     card(82,"LIQUOR · NET DIFFERENCE",totals.liquor.net,settlement(totals.liquor.net).label);
+     card(150,"TOTAL NET DIFFERENCE",net,overall.label);
+     card(218,"TOTAL SHORT RECEIVED",totals.beer.short+totals.liquor.short,"Extra received: "+moneyPdf(totals.beer.extra+totals.liquor.extra));
+     y+=31;
+     const drawDepartment=(label,arr,tot)=>{
+      if(y>178){doc.addPage("a4","landscape");y=18;}
+      title(label+" · "+settlement(tot.net).label+" "+moneyPdf(Math.abs(tot.net)),y,10);y+=5;
+      const heads=["Date","Sale","Cash + Online","Expenses","Rokad","Difference","Salesman Settlement"];
+      const widths=[35,37,39,32,32,38,56],xs=[14];for(let i=1;i<widths.length;i++)xs[i]=xs[i-1]+widths[i-1];
+      doc.setFillColor(18,60,99);doc.rect(14,y,269,8,"F");doc.setFont("helvetica","bold");doc.setFontSize(7);doc.setTextColor(255,255,255);
+      heads.forEach((h,i)=>doc.text(h,xs[i]+2,y+5.3));y+=8;
+      arr.forEach(r=>{
+       if(y>190){doc.addPage("a4","landscape");y=18;}
+       const act=settlement(r.difference);doc.setFillColor(245,248,252);doc.rect(14,y,269,8,"F");
+       doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(25,44,65);
+       [r.date,moneyPdf(r.sale),moneyPdf(r.cashOnline),moneyPdf(r.expenses),moneyPdf(r.rokad),moneyPdf(r.difference),act.label+" "+moneyPdf(act.amount)].forEach((v,i)=>doc.text(String(v),xs[i]+2,y+5.3,{maxWidth:widths[i]-3}));y+=8;
+      });
+      if(!arr.length){doc.setFont("helvetica","normal");doc.setFontSize(8);doc.setTextColor(90,105,120);doc.text("No entries for this department in selected period.",16,y+5);y+=8;}
+      doc.setFillColor(255,239,190);doc.rect(14,y,269,9,"F");doc.setFont("helvetica","bold");doc.setFontSize(8);doc.setTextColor(18,48,78);
+      doc.text("Department Net: "+moneyPdf(tot.net)+" · "+settlement(tot.net).label+" "+moneyPdf(Math.abs(tot.net)),17,y+6);y+=15;
+     };
+     drawDepartment("BEER RECONCILIATION",split.beer,totals.beer);
+     drawDepartment("LIQUOR RECONCILIATION",split.liquor,totals.liquor);
+     if(y>185){doc.addPage("a4","landscape");y=18;}
+     doc.setFont("helvetica","bold");doc.setFontSize(9);doc.setTextColor(18,48,78);doc.text("FINAL: "+overall.label+" "+moneyPdf(overall.amount),14,y+3);
+     doc.setFont("helvetica","normal");doc.setFontSize(7);doc.setTextColor(90,105,120);
+     doc.text("Formula: Difference = Cash + Online + Expenses + Rokad − Sale. Positive = excess received (return to salesman); Negative = short received (collect from salesman).",14,y+9,{maxWidth:265});
+     doc.save("Abhishek-Composite-Daybook-Difference-"+from+"-to-"+to+".pdf");
+     setMsg("dbDifferenceStatus","Theme-matched PDF download ho gaya. Beer aur Liquor settlement alag-alag dikhaya gaya hai.");
     }
 
     function dayCounterDiff(){
