@@ -824,6 +824,21 @@
       <div class="panel glass"><div class="section-head" style="margin-top:0"><div><h3>Daily cash register details</h3><p>Entries saved from Cash / Night Closing for the selected date</p></div></div><div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:0"><div class="kpi glass"><small>Cash received</small><strong id="dbRegisterCash">₹0.00</strong></div><div class="kpi glass"><small>Online received</small><strong id="dbRegisterOnline">₹0.00</strong></div><div class="kpi glass"><small>Rokad received</small><strong id="dbRegisterRokad">₹0.00</strong></div><div class="kpi glass"><small>Expenses</small><strong id="dbRegisterExpenses">₹0.00</strong></div><div class="kpi glass"><small>Register total</small><strong id="dbRegisterTotal">₹0.00</strong></div></div></div>
       <div class="section-head"><div><h3>Expenses register</h3><p>See exactly what was spent, payment mode and total expense on the selected date</p></div></div>
       <div class="panel glass"><div class="form-grid"><label>Expense description<input id="daybookExpenseName" placeholder="Tea, transport, staff, electricity..."></label><label>Amount (₹)<input id="daybookExpenseAmount" type="number" min="0.01" step="0.01" placeholder="0.00"></label><label>Payment type<select id="daybookExpenseMode"><option value="Cash">Cash</option><option value="Online">Online</option></select></label><div style="align-self:end"><button class="btn" type="button" onclick="addDaybookExpense()">＋ Add expense</button></div></div><div class="table-wrap"><table><thead><tr><th>Department</th><th>Description</th><th>Payment</th><th>Amount</th><th>Action</th></tr></thead><tbody id="daybookExpenseRows"><tr><td colspan="5" class="empty">Select a date.</td></tr></tbody></table></div><div class="total-line"><span>Total expenses</span><strong id="dbExpenseTotal">₹0.00</strong></div><div id="dbExpenseDepartmentTotals" class="toolbar" style="justify-content:space-between"><span>Liquor: ₹0.00</span><span>Beer: ₹0.00</span></div></div>
+      <div class="section-head" style="margin-top:22px"><div><h3>Difference Register</h3><p>Inventory ke neeche dikhne wala daily Difference — date-wise extra ya short received amount.</p></div><span class="tag">DATE-WISE RECONCILIATION</span></div>
+      <div class="panel glass">
+       <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr))">
+        <label>From date<input type="date" id="dbDiffFrom" min="2026-11-02" value="2026-11-02"></label>
+        <label>To date<input type="date" id="dbDiffTo" min="2026-11-02"></label>
+        <div style="align-self:end;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" type="button" onclick="loadDaybookDifferenceRegister()">Show Difference</button><button class="btn secondary" type="button" onclick="downloadDaybookDifferenceRegister()">↓ Download Report</button></div>
+       </div>
+       <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:14px">
+        <div class="kpi glass"><small>Total Zyada Mila</small><strong id="dbDiffExtraTotal">₹0.00</strong></div>
+        <div class="kpi glass"><small>Total Kam Mila</small><strong id="dbDiffShortTotal">₹0.00</strong></div>
+        <div class="kpi glass"><small>Net Difference</small><strong id="dbDiffNetTotal">₹0.00</strong></div>
+       </div>
+       <div class="table-wrap" style="margin-top:12px"><table style="min-width:760px"><thead><tr><th>Date</th><th>Department</th><th>Sale</th><th>Cash + Online</th><th>Expenses</th><th>Rokad</th><th>Difference</th><th>Status</th></tr></thead><tbody id="dbDifferenceRows"><tr><td colspan="8" class="empty">Date range select karke Show Difference dabayein.</td></tr></tbody></table></div>
+       <div class="status" id="dbDifferenceStatus">Difference exactly Inventory counter ke formula se calculate hoga: Cash + Online + Expenses + Rokad − Sale. Existing records change nahi honge.</div>
+      </div>
       <div class="section-head"><div><h3>Daybook summary</h3><p>Daily profit fetched from saved Inventory sale quantities and product wholesale rates</p></div></div>
       <div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr))"><div class="kpi glass"><small>Today's Inventory Profit</small><strong id="dbProfit">₹0.00</strong></div><div class="kpi glass"><small>Profit after listed expenses</small><strong id="dbNetProfit">₹0.00</strong></div><div class="kpi glass"><small>Total expenses</small><strong id="dbSummaryExpenses">₹0.00</strong></div></div>
      </section>
@@ -1477,7 +1492,7 @@
      const titles={home:["Business overview","Your store performance at a glance"],cashSalePos:["Cash Sale POS","Barcode scan · Automatic quick sale"],inventory:["Choose inventory","Select Liquor or Beer to continue"],inventoryWork:["Inventory register","Manage the selected department"],profit:["Profit & margin","Monthly profit, day-end closing and bottle-wise margin"],cash:["Daybook","Date-wise cash, collections, expenses and profit"],nightCash:["Night Cash Received","Date-wise Liquor and Beer night collections"],history:["Sales history","Review recent recorded transactions"],fl2:["FL2 to Shop","Separate invoice register and wholesale price management"],purchaseRequirements:["Stock In Shop","Available stock, QR receiving and smart purchase planning"]};
      $("pageTitle").textContent=titles[id][0];$("pageSubtitle").textContent=titles[id][1];
      if(id==="cashSalePos"){posPopulateBarcodeProducts();posLoadRecent();posLoadSaleSummary();posLoadDailySaleEntry();setTimeout(()=>$("posBarcodeInput")?.focus(),80)}
-     if(id==="purchaseRequirements"){stockShopProductOptions();stockShopRefresh();loadPurchaseRequirements()}if(id==="history"){if(!$("saleFrom").value)$("saleFrom").value=dateBack(29);if(!$("saleTo").value)$("saleTo").value=today();loadSalesHistoryFast()}if(id==="fl2"){fl2Tab("home");fl2FillBrands();fl2FillFilterBrands()}if(id==="profit"){setProfitPeriod();loadProfitReport()}if(id==="cash"){if($("daybookDate"))$("daybookDate").value=$("inventoryDate")?.value||today();loadDaybook()}
+     if(id==="purchaseRequirements"){stockShopProductOptions();stockShopRefresh();loadPurchaseRequirements()}if(id==="history"){if(!$("saleFrom").value)$("saleFrom").value=dateBack(29);if(!$("saleTo").value)$("saleTo").value=today();loadSalesHistoryFast()}if(id==="fl2"){fl2Tab("home");fl2FillBrands();fl2FillFilterBrands()}if(id==="profit"){setProfitPeriod();loadProfitReport()}if(id==="cash"){if($("daybookDate"))$("daybookDate").value=$("inventoryDate")?.value||today();if($("dbDiffTo"))$("dbDiffTo").value=today();loadDaybook();if($("dbDiffFrom")&&$("dbDiffTo"))loadDaybookDifferenceRegister()}
     }
     function setCategory(cat){$("cat").value=cat;if($("addLiquorProductPanel"))$("addLiquorProductPanel").style.display=cat==="liquor"?"block":"none";if($("addBeerProductPanel"))$("addBeerProductPanel").style.display=cat==="beer"?"block":"none";if($("whCategory"))$("whCategory").value=cat;$("search").value="";$("inventoryWorkTitle").textContent=cat==="liquor"?"Liquor Inventory":"Beer Inventory";$("inventoryWorkSubtitle").textContent=cat==="liquor"?"Manage all liquor brands and bottle sizes":"Manage beer brands and quantities";showPage("inventoryWork");drawProducts();if($("dayCounterDate")){$("dayCounterDate").value=$("inventoryDate").value||dateBack(0);loadInventoryDayCounter()}loadInventoryExpenses()}
     async function loadProducts(){
@@ -3318,6 +3333,65 @@
     async function saveCash(){const date=$("inventoryDate").value||$("cd").value;if(!date||date<STOCK_START_DATE){setMsg("cashMsg","Date 2 November 2026 ya uske baad honi chahiye.");return}const row={user_id:user.id,record_date:date,cash_received:num($("cashin").value),online_received:num($("online").value),credit_rokad:num($("rokad").value),other_cash_in:num($("other").value),expenses:num($("closeExpenses").textContent.replace(/[^0-9.]/g,"")),notes:$("notes").value};const {error}=await db.from("daily_cash").upsert(row,{onConflict:"user_id,record_date"});setMsg("cashMsg",error?"Save error: "+error.message:"Night closing saved successfully.");cashPreview()}
     function dashboardGo(target){if(target==='liquorSales'||target==='beerSales'){const category=target==='beerSales'?'beer':'liquor';showPage('history');$('saleFrom').value=dateBack(1);$('saleTo').value=dateBack(1);$('saleCategory').value=category;refresh();return}if(target==='sales'){showPage('cash');$('daybookDate').value=dateBack(0);loadDaybook();return}if(target==='purchases'){setCategory('liquor');return}if(target==='history'){showPage('history');return}if(target==='beer'||target==='liquor'){setCategory(target);return}if(target==='stock'||target==='low'){setCategory('liquor');return}}
     function dayCounterCategory(){return String($('cat')?.value||'liquor').toLowerCase()==='beer'?'beer':'liquor'}
+    let daybookDifferenceRegisterRows=[];
+    async function loadDaybookDifferenceRegister(){
+     if(!db||!user)return;
+     const from=$("dbDiffFrom")?.value||STOCK_START_DATE,to=$("dbDiffTo")?.value||today();
+     if(from>to){setMsg("dbDifferenceStatus","From date, To date se baad nahi ho sakti.");return;}
+     setMsg("dbDifferenceStatus",`Loading Difference Register: ${from} to ${to}…`);
+     try{
+      const [salesResult,summaryResult,nightResult,manualRows]=await Promise.all([
+       fetchAllInventoryRows(()=>db.from("sales").select("id,sale_date,category").eq("user_id",user.id).gte("sale_date",from).lte("sale_date",to).order("sale_date").order("id")),
+       fetchAllInventoryRows(()=>db.from("inventory_day_summary").select("record_date,category,cash_received,online_received,expense_amount").eq("user_id",user.id).gte("record_date",from).lte("record_date",to).order("record_date")),
+       fetchAllInventoryRows(()=>db.from("night_cash_received").select("record_date,category,cash_received,online_received,rokad_received").eq("user_id",user.id).gte("record_date",from).lte("record_date",to).order("record_date")),
+       fetchAllInventoryRows(()=>db.from("inventory_register_entries").select("product_id,entry_date,sale_qty").eq("user_id",user.id).gte("entry_date",from).lte("entry_date",to).gt("sale_qty",0).order("entry_date"))
+      ]);
+      const saleIds=(salesResult||[]).map(x=>x.id);
+      const saleItems=saleIds.length?await fetchAllInventoryRows(()=>db.from("sale_items").select("sale_id,quantity,sale_rate").in("sale_id",saleIds)): [];
+      const salesByKey={};
+      const keyOf=(date,cat)=>date+"|"+String(cat||"").toLowerCase();
+      for(const h of salesResult||[]){
+       const key=keyOf(h.sale_date,h.category);
+       salesByKey[key]=(salesByKey[key]||0)+(saleItems||[]).filter(x=>String(x.sale_id)===String(h.id)).reduce((sum,x)=>sum+num(x.quantity)*num(x.sale_rate),0);
+      }
+      for(const r of manualRows||[]){
+       const p=products.find(x=>String(x.id)===String(r.product_id));if(!p)continue;
+       const key=keyOf(r.entry_date,p.category);
+       salesByKey[key]=(salesByKey[key]||0)+num(r.sale_qty)*num(p.mrp);
+      }
+      const summaryByKey={},nightByKey={},dateSet=new Set();
+      for(const r of summaryResult||[]){const key=keyOf(r.record_date,r.category);summaryByKey[key]=r;dateSet.add(r.record_date);}
+      for(const r of nightResult||[]){const key=keyOf(r.record_date,r.category);nightByKey[key]=r;dateSet.add(r.record_date);}
+      for(const h of salesResult||[])dateSet.add(h.sale_date);
+      for(const r of manualRows||[])dateSet.add(r.entry_date);
+      const rows=[];
+      for(const date of [...dateSet].sort()){
+       for(const cat of ["liquor","beer"]){
+        const key=keyOf(date,cat),summary=summaryByKey[key]||{},night=nightByKey[key]||{};
+        const cash=num(night.cash_received),online=num(night.online_received),rokad=num(night.rokad_received);
+        const expenses=num(summary.expense_amount),sale=num(salesByKey[key]);
+        const received=cash+online+expenses+rokad,difference=received-sale;
+        if(!summaryByKey[key]&&!nightByKey[key]&&!sale)continue;
+        rows.push({date,category:cat,sale,cashOnline:cash+online,expenses,rokad,difference,status:difference>0.009?"Zyada Mila":difference< -0.009?"Kam Mila":"Barabar"});
+       }
+      }
+      daybookDifferenceRegisterRows=rows;
+      const extra=rows.reduce((a,r)=>a+(r.difference>0? r.difference:0),0),short=rows.reduce((a,r)=>a+(r.difference<0? -r.difference:0),0),net=rows.reduce((a,r)=>a+r.difference,0);
+      $("dbDiffExtraTotal").textContent=money(extra);$("dbDiffShortTotal").textContent=money(short);$("dbDiffNetTotal").textContent=money(net);
+      $("dbDifferenceRows").innerHTML=rows.length?rows.map(r=>`<tr><td>${safe(r.date)}</td><td><b>${r.category==="liquor"?"Liquor":"Beer"}</b></td><td>${money(r.sale)}</td><td>${money(r.cashOnline)}</td><td>${money(r.expenses)}</td><td>${money(r.rokad)}</td><td><b>${r.difference>0?"＋":""}${money(r.difference)}</b></td><td><b>${r.status}</b></td></tr>`).join(""):'<tr><td colspan="8" class="empty">Is date range mein koi saved sale / counter / collection record nahi mila.</td></tr>';
+      setMsg("dbDifferenceStatus",`Report ready: ${rows.length} department-date entries. Positive = Zyada Mila, Negative = Kam Mila. Data Inventory Difference formula se liya gaya hai.`);
+     }catch(e){console.error("Difference Register error",e);setMsg("dbDifferenceStatus","Report load error: "+(e.message||String(e)));}
+    }
+    function downloadDaybookDifferenceRegister(){
+     if(!daybookDifferenceRegisterRows.length){setMsg("dbDifferenceStatus","Pehle Show Difference dabakar report load karein.");return;}
+     const esc=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+     const lines=[["Date","Department","Sale","Cash + Online","Expenses","Rokad","Difference","Status"],...daybookDifferenceRegisterRows.map(r=>[r.date,r.category==="liquor"?"Liquor":"Beer",r.sale.toFixed(2),r.cashOnline.toFixed(2),r.expenses.toFixed(2),r.rokad.toFixed(2),r.difference.toFixed(2),r.status])];
+     const csv="\uFEFF"+lines.map(row=>row.map(esc).join(",")).join("\r\n");
+     const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+     a.href=url;a.download="Daybook-Difference-Register-"+($("dbDiffFrom")?.value||"from")+"-to-"+($("dbDiffTo")?.value||"to")+".csv";document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+     setMsg("dbDifferenceStatus","Difference Register CSV download ho gaya.");
+    }
+
     function dayCounterDiff(){
      const cash=num($("dcCashReceived")?.value),online=num($("dcOnlineReceived")?.value),
      rokad=num($("dcPresentRokad")?.value),expense=num($("dcExpenseAmount")?.value),
