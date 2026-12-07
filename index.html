@@ -1689,6 +1689,7 @@
           fetchInventoryItems("sale_items","sale_id,product_id,quantity","sale_id",saleIds)
         ]);
 
+        const dateOnly=value=>String(value||"").slice(0,10);
         inventoryAutoPurchaseRows=purchaseItems.filter(x=>dateOnly(purchaseDateById[String(x.invoice_id)])===date).map(x=>({...x,_header:purchaseHeaders.find(h=>String(h.id)===String(x.invoice_id))||{}}));
         inventoryManualPurchaseRows=manualRows.filter(x=>dateOnly(x.entry_date)===date&&num(x.purchase_qty)>0);
         const priorPurchase={},priorSale={},dayPurchase={},dayInvoicePurchase={},daySale={};
@@ -1697,7 +1698,6 @@
           obj[k]=(obj[k]||0)+num(q);
         };
 
-        const dateOnly=value=>String(value||"").slice(0,10);
         for(const x of purchaseItems){
           const d=dateOnly(purchaseDateById[String(x.invoice_id)]);
           // Compare calendar dates only; timestamp/timezone formatting must never
